@@ -1,0 +1,110 @@
+package com.lowkey.stickerstudio.ui.editor
+
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class EditorViewModel : ViewModel() {
+    private val _state = MutableStateFlow(EditorState())
+    val state: StateFlow<EditorState> = _state.asStateFlow()
+
+    private val undoSnapshots = ArrayDeque<EditorState>()
+    private val redoSnapshots = ArrayDeque<EditorState>()
+
+    fun addLayer(layer: StickerLayer) {
+        mutate { current ->
+            check(current.layers.none { it.id == layer.id }) {
+                "Duplicate layer id: ${layer.id}"
+            }
+            current.copy(
+                layers = current.layers + layer,
+                selectedId = layer.id
+            )
+        }
+    }
+
+    fun removeLayer(id: String) {
+        mutate { current ->
+            val layers = current.layers.filterNot { it.id == id }
+            if (layers.size == current.layers.size) {
+                current
+            } else {
+                current.copy(
+                    layers = layers,
+                    selectedId = current.selectedId?.takeIf { selectedId ->
+                        layers.any { it.id == selectedId }
+                    }
+                )
+            }
+        }
+    }
+
+    fun selectLayer(id: String?) {
+        mutate { current ->
+            when {
+                id == null -> current.copy(selectedId = null)
+                current.layers.none { it.id == id } -> current
+                else -> current.copy(selectedId = id)
+            }
+        }
+    }
+
+    fun moveLayer(id: String, delta: Offset) {
+        updateLayer(id) { layer ->
+            layer.copy(offset = layer.offset + delta)
+        }
+    }
+
+    fun transformLayer(id: String, scale: Float? = null, rotation: Float? = null) {
+        updateLayer(id) { layer ->
+            layer.copy(
+                scale = scale ?: layer.scale,
+                rotation = rotation ?: layer.rotation
+            )
+        }
+    }
+
+    fun undo(): Boolean {
+        if (undoSnapshots.isEmpty()) return false
+
+        val snapshot = undoSnapshots.removeLast()
+        redoSnapshots.addLast(_state.value)
+        _state.value = snapshot
+        return true
+    }
+
+    fun redo(): Boolean {
+        if (redoSnapshots.isEmpty()) return false
+
+        val snapshot = redoSnapshots.removeLast()
+        undoSnapshots.addLast(_state.value)
+        _state.value = snapshot
+        return true
+    }
+
+    private fun updateLayer(id: String, transform: (StickerLayer) -> StickerLayer) {
+        mutate { current ->
+            if (current.layers.none { it.id == id }) {
+                current
+            } else {
+                current.copy(
+                    layers = current.layers.map { layer ->
+                        if (layer.id == id) transform(layer) else layer
+                    }
+                )
+            }
+        }
+    }
+
+    private fun mutate(update: (EditorState) -> EditorState) {
+        val current = _state.value
+        val updated = update(current)
+        if (updated == current) return
+
+        undoSnapshots.addLast(current)
+        redoSnapshots.clear()
+        _state.value = updated
+    }
+}
