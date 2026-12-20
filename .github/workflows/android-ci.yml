@@ -55,6 +55,30 @@ jobs:
           profile: pixel_7_pro
           script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
 
+      - name: Verify instrumentation results
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          reports = list(Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml"))
+          if not reports:
+              raise SystemExit("No instrumentation test results found")
+
+          suites = [ET.parse(report).getroot() for report in reports]
+          tests = sum(int(suite.attrib.get("tests", 0)) for suite in suites)
+          failures = sum(
+              int(suite.attrib.get("failures", 0)) + int(suite.attrib.get("errors", 0))
+              for suite in suites
+          )
+          if tests == 0:
+              raise SystemExit("No instrumentation tests were executed")
+          if failures:
+              raise SystemExit(f"Instrumentation failures: {failures}")
+
+          print(f"Verified {tests} instrumentation tests in {len(reports)} suites")
+          PY
+
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@v7
