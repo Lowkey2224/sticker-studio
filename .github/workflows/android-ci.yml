@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   build:
+    name: Build, lint, and test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -30,5 +31,62 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build and test
-        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+      - name: Clean and build all variants
+        run: ./gradlew --no-daemon :app:clean :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+
+      - name: Run JVM unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Run Android Lint
+        run: ./gradlew --no-daemon :app:lintDebug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumentation tests on API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_7_pro
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+
+      - name: Verify instrumentation results
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          reports = list(Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml"))
+          if not reports:
+              raise SystemExit("No instrumentation test results found")
+
+          suites = [ET.parse(report).getroot() for report in reports]
+          tests = sum(int(suite.attrib.get("tests", 0)) for suite in suites)
+          failures = sum(
+              int(suite.attrib.get("failures", 0)) + int(suite.attrib.get("errors", 0))
+              for suite in suites
+          )
+          if tests == 0:
+              raise SystemExit("No instrumentation tests were executed")
+          if failures:
+              raise SystemExit(f"Instrumentation failures: {failures}")
+
+          print(f"Verified {tests} instrumentation tests in {len(reports)} suites")
+          PY
+
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verification-reports
+          path: |
+            app/build/reports/
+            app/build/outputs/androidTest-results/
+            app/build/outputs/logs/
+          if-no-files-found: ignore
+          retention-days: 14
