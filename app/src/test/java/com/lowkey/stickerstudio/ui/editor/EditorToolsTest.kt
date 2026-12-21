@@ -3,11 +3,11 @@ package com.lowkey.stickerstudio.ui.editor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -88,7 +88,7 @@ class EditorToolsTest {
         }
 
         composeRule.onNodeWithTag(EmojiToolTestTag).performClick()
-        composeRule.onNodeWithTag(EmojiPickerGridTestTag).assertExists()
+        composeRule.onAllNodesWithTag(EmojiPickerGridTestTag).assertCountEquals(1)
         composeRule.onNodeWithTag(emojiOptionTestTag("🎉")).performClick()
 
         assertEquals("🎉", added)
