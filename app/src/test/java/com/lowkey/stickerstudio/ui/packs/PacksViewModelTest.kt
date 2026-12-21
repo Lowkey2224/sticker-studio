@@ -10,6 +10,7 @@ import com.lowkey.stickerstudio.data.StickerRepository
 import com.lowkey.stickerstudio.data.StickerSpecs
 import java.io.File
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
@@ -142,6 +143,72 @@ class PacksViewModelTest {
         }
     }
 
+
+    @Test
+    fun addStickerToPackPersistsRequiredEmojiAndOrder() = runTest {
+        val (packDao, _, viewModel) = fixture()
+        packDao.insert(pack())
+
+        viewModel.addStickerToPack("p1", "/tmp/one.webp", " 🎉 ", "s1")
+        viewModel.addStickerToPack("p1", "/tmp/two.webp", "😀", "s2")
+
+        val stickers = viewModel.getStickers("p1").first()
+        assertEquals(listOf("s1", "s2"), stickers.map { it.id })
+        assertEquals(listOf(0, 1), stickers.map { it.order })
+        assertEquals("🎉", stickers[0].emoji)
+        assertEquals("/tmp/one.webp", stickers[0].filePath)
+    }
+
+    @Test
+    fun addStickerToPackValidatesPackPathAndEmoji() {
+        val (packDao, _, viewModel) = fixture()
+        runTest { packDao.insert(pack()) }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runTest { viewModel.addStickerToPack("missing", "/tmp/a.webp", "😀") }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runTest { viewModel.addStickerToPack("p1", " ", "😀") }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runTest { viewModel.addStickerToPack("p1", "/tmp/a.webp", " ") }
+        }
+    }
+
+    @Test
+    fun emojiUpdateAndDeletePersist() = runTest {
+        val (packDao, _, viewModel) = fixture()
+        packDao.insert(pack())
+        val sticker = viewModel.addStickerToPack("p1", "/tmp/a.webp", "😀", "s1")
+
+        viewModel.setStickerEmoji(sticker, " 🎉 ")
+        assertEquals("🎉", viewModel.getStickers("p1").first().single().emoji)
+
+        viewModel.deleteSticker(sticker)
+        assertTrue(viewModel.getStickers("p1").first().isEmpty())
+    }
+
+    @Test
+    fun moveStickerSwapsOrderAndHonorsBounds() = runTest {
+        val (packDao, _, viewModel) = fixture()
+        packDao.insert(pack())
+        val first = viewModel.addStickerToPack("p1", "/tmp/1.webp", "😀", "s1")
+        viewModel.addStickerToPack("p1", "/tmp/2.webp", "😀", "s2")
+        viewModel.addStickerToPack("p1", "/tmp/3.webp", "😀", "s3")
+
+        viewModel.moveSticker(first, 1)
+
+        val reordered = viewModel.getStickers("p1").first()
+        assertEquals(listOf("s2", "s1", "s3"), reordered.map { it.id })
+        assertEquals(listOf(0, 1, 2), reordered.map { it.order })
+
+        viewModel.moveSticker(reordered.first(), -1)
+        assertEquals(listOf("s2", "s1", "s3"), viewModel.getStickers("p1").first().map { it.id })
+        assertThrows(IllegalArgumentException::class.java) {
+            runTest { viewModel.moveSticker(first, 2) }
+        }
+    }
+
     @Test
     fun createPackTrimsInputAndPersistsPack() = runTest {
         val (packDao, _, viewModel) = fixture()
@@ -186,6 +253,7 @@ class PacksViewModelTest {
                     sticker("missing", valid.absolutePath + ".missing")
                 )
             )
+            assertFalse(isValidExportedSticker(sticker("content", "content://media/1")))
         } finally {
             valid.delete()
             empty.delete()

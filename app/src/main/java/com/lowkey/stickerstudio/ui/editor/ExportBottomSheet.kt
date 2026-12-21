@@ -7,10 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,12 +29,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lowkey.stickerstudio.data.StickerSpecs
+import com.lowkey.stickerstudio.ui.packs.PackListItem
 
 @Composable
 fun ExportTool(
     viewModel: EditorViewModel,
     modifier: Modifier = Modifier,
-    onSaved: (Uri) -> Unit = {}
+    onSaved: (Uri) -> Unit = {},
+    packs: List<PackListItem> = emptyList(),
+    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val state by viewModel.state.collectAsState()
     var showExport by remember { mutableStateOf(false) }
@@ -49,7 +56,9 @@ fun ExportTool(
             onSaved = {
                 showExport = false
                 onSaved(it)
-            }
+            },
+            packs = packs,
+            onAddToPack = onAddToPack
         )
     }
 }
@@ -59,14 +68,18 @@ fun ExportBottomSheet(
     viewModel: EditorViewModel,
     onDismissRequest: () -> Unit,
     onSaved: (Uri) -> Unit = {},
-    onSaveError: (Throwable) -> Unit = {}
+    onSaveError: (Throwable) -> Unit = {},
+    packs: List<PackListItem> = emptyList(),
+    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val state by viewModel.state.collectAsState()
     ExportBottomSheet(
         state = state,
         onDismissRequest = onDismissRequest,
         onSaved = onSaved,
-        onSaveError = onSaveError
+        onSaveError = onSaveError,
+        packs = packs,
+        onAddToPack = onAddToPack
     )
 }
 
@@ -78,7 +91,9 @@ fun ExportBottomSheet(
     modifier: Modifier = Modifier,
     onSaved: (Uri) -> Unit = {},
     onSaveError: (Throwable) -> Unit = {},
-    maxBytes: Int = StickerSpecs.STATIC_MAX_BYTES
+    maxBytes: Int = StickerSpecs.STATIC_MAX_BYTES,
+    packs: List<PackListItem> = emptyList(),
+    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -89,6 +104,13 @@ fun ExportBottomSheet(
     val currentExport = rememberUpdatedState(export)
     val currentOnSaved = rememberUpdatedState(onSaved)
     val currentOnSaveError = rememberUpdatedState(onSaveError)
+    val currentOnAddToPack = rememberUpdatedState(onAddToPack)
+    var selectedPackId by remember(packs) {
+        mutableStateOf(packs.firstOrNull()?.pack?.id)
+    }
+    var packEmoji by remember { mutableStateOf("😀") }
+    val currentSelectedPackId = rememberUpdatedState(selectedPackId)
+    val currentPackEmoji = rememberUpdatedState(packEmoji)
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val createDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/webp")
@@ -96,6 +118,13 @@ fun ExportBottomSheet(
         if (uri != null) {
             try {
                 writeWebpToUri(context, uri, currentExport.value.data)
+                currentSelectedPackId.value?.let { packId ->
+                    currentOnAddToPack.value(
+                        packId,
+                        currentPackEmoji.value.trim(),
+                        uri
+                    )
+                }
                 errorMessage = null
                 currentOnSaved.value(uri)
             } catch (error: Exception) {
@@ -129,6 +158,28 @@ fun ExportBottomSheet(
                     modifier = Modifier.testTag(ExportWarningTestTag)
                 )
             }
+            if (packs.isNotEmpty()) {
+                Text("In Paket aufnehmen")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(items = packs, key = { it.pack.id }) { item ->
+                        FilterChip(
+                            selected = selectedPackId == item.pack.id,
+                            onClick = { selectedPackId = item.pack.id },
+                            label = { Text(item.pack.name) },
+                            modifier = Modifier.testTag(exportPackTestTag(item.pack.id))
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = packEmoji,
+                    onValueChange = { packEmoji = it },
+                    label = { Text("Emoji für Sticker") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(ExportPackEmojiTestTag)
+                )
+            }
             errorMessage?.let {
                 Text(text = it, color = MaterialTheme.colorScheme.error)
             }
@@ -137,7 +188,8 @@ fun ExportBottomSheet(
                     errorMessage = null
                     createDocument.launch("sticker.webp")
                 },
-                enabled = export.withinLimit,
+                enabled = export.withinLimit &&
+                    (packs.isEmpty() || (selectedPackId != null && packEmoji.isNotBlank())),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(ExportSaveTestTag)
@@ -148,6 +200,9 @@ fun ExportBottomSheet(
     }
 }
 
+internal fun exportPackTestTag(id: String): String = "exportPack-$id"
+
+internal const val ExportPackEmojiTestTag = "exportPackEmoji"
 internal const val ExportToolTestTag = "exportTool"
 internal const val ExportSheetTestTag = "exportSheet"
 internal const val ExportSizeTestTag = "exportSize"

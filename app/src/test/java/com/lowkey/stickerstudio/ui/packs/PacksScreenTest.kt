@@ -51,6 +51,24 @@ class PacksScreenTest {
         ).assertCountEquals(1)
     }
 
+
+    @Test
+    fun packCardRequestsDetailNavigation() {
+        var clickedId: String? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                PacksScreen(
+                    packs = listOf(packItem("p1", "Reisen", "✈️", 1, 1)),
+                    onPackClick = { clickedId = it.id }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Reisen").performClick()
+
+        assertEquals("p1", clickedId)
+    }
+
     @Test
     fun dialogValidatesInputAndCreatesPack() {
         var createdName: String? = null

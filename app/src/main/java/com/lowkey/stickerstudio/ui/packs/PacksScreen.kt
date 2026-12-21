@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.lowkey.stickerstudio.data.Pack
 import com.lowkey.stickerstudio.ui.theme.bg
 import com.lowkey.stickerstudio.ui.theme.ok
 import kotlin.math.roundToInt
@@ -50,7 +51,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PacksScreen(
     viewModel: PacksViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPackClick: (Pack) -> Unit = {}
 ) {
     val packs by viewModel.packs.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -62,7 +64,8 @@ fun PacksScreen(
             scope.launch {
                 viewModel.createPack(name, emoji)
             }
-        }
+        },
+        onPackClick = onPackClick
     )
 }
 
@@ -70,7 +73,8 @@ fun PacksScreen(
 fun PacksScreen(
     packs: List<PackListItem>,
     modifier: Modifier = Modifier,
-    onCreatePack: (String, String) -> Unit = { _, _ -> }
+    onCreatePack: (String, String) -> Unit = { _, _ -> },
+    onPackClick: (Pack) -> Unit = {}
 ) {
     var showDialog by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -106,7 +110,7 @@ fun PacksScreen(
             }
 
             items(items = packs, key = { item -> item.pack.id }) { item ->
-                PackCard(item)
+                PackCard(item, onClick = { onPackClick(item.pack) })
             }
         }
 
@@ -158,8 +162,9 @@ fun PacksScreen(
 }
 
 @Composable
-private fun PackCard(item: PackListItem) {
+private fun PackCard(item: PackListItem, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(

@@ -11,6 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import com.lowkey.stickerstudio.data.Pack
+import com.lowkey.stickerstudio.ui.packs.PackListItem
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +57,32 @@ class ExportBottomSheetTest {
         }
 
         composeRule.onNodeWithTag(ExportToolTestTag).assertIsNotEnabled()
+    }
+
+
+    @Test
+    fun exportSheetOffersPackAndRequiresEmoji() {
+        val pack = Pack("p1", "Reisen", "✈️", null, 1000L)
+        val packs = listOf(PackListItem(pack, stickerCount = 0, validStickerCount = 0))
+        val state = EditorState(
+            baseBitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).asImageBitmap()
+        )
+        composeRule.setContent {
+            StickerStudioTheme {
+                ExportBottomSheet(
+                    state = state,
+                    onDismissRequest = {},
+                    packs = packs
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("In Paket aufnehmen").assertCountEquals(1)
+        composeRule.onAllNodesWithTag(exportPackTestTag("p1")).assertCountEquals(1)
+        composeRule.onNodeWithTag(ExportPackEmojiTestTag).performTextClearance()
+        composeRule.onNodeWithTag(ExportSaveTestTag).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ExportPackEmojiTestTag).performTextInput("🎉")
+        composeRule.onNodeWithTag(ExportSaveTestTag).assertIsEnabled()
     }
 
     @Test
