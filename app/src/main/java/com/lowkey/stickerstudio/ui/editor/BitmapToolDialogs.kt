@@ -2,7 +2,8 @@ package com.lowkey.stickerstudio.ui.editor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -251,7 +252,6 @@ fun CropOverlay(
 ) {
     val currentCrop = rememberUpdatedState(crop)
     val currentCallback = rememberUpdatedState(onCropChange)
-    var activeCorner by remember { mutableStateOf<CropCorner?>(null) }
 
     Canvas(
         modifier = modifier
@@ -260,35 +260,45 @@ fun CropOverlay(
                 val hitRadius = 48.dp.toPx()
                 val viewWidth = size.width.toFloat()
                 val viewHeight = size.height.toFloat()
-                detectDragGestures(
-                    onDragStart = { position ->
-                        activeCorner = hitTestCropCorner(
-                            position = position,
-                            crop = currentCrop.value,
-                            viewWidth = viewWidth,
-                            viewHeight = viewHeight,
-                            bitmapWidth = bitmapWidth,
-                            bitmapHeight = bitmapHeight,
-                            hitRadius = hitRadius
-                        )
-                    },
-                    onDrag = { _, amount ->
-                        val corner = activeCorner ?: return@detectDragGestures
-                        currentCallback.value(
-                            dragCropCorner(
-                                crop = currentCrop.value,
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val corner = hitTestCropCorner(
+                        position = down.position,
+                        crop = currentCrop.value,
+                        viewWidth = viewWidth,
+                        viewHeight = viewHeight,
+                        bitmapWidth = bitmapWidth,
+                        bitmapHeight = bitmapHeight,
+                        hitRadius = hitRadius
+                    )
+                    var latestCrop = currentCrop.value
+                    var previousPosition = down.position
+                    if (corner != null) down.consume()
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: break
+                        if (corner != null) {
+                            val updated = dragCropCorner(
+                                crop = latestCrop,
                                 corner = corner,
-                                delta = amount,
+                                delta = change.position - previousPosition,
                                 viewWidth = viewWidth,
                                 viewHeight = viewHeight,
                                 bitmapWidth = bitmapWidth,
                                 bitmapHeight = bitmapHeight
                             )
-                        )
-                    },
-                    onDragEnd = { activeCorner = null },
-                    onDragCancel = { activeCorner = null }
-                )
+                            if (updated != latestCrop) {
+                                latestCrop = updated
+                                currentCallback.value(updated)
+                            }
+                            change.consume()
+                        }
+                        previousPosition = change.position
+                        if (!change.pressed) break
+                    }
+                }
             }
     ) {
         val left = currentCrop.value.left / bitmapWidth * size.width
