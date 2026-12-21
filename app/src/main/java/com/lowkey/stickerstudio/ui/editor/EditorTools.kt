@@ -244,7 +244,7 @@ fun EmojiPickerDialog(
                 }
             }
         },
-        dismissButton = {
+        confirmButton = {
             TextButton(onClick = onDismissRequest) {
                 Text("Abbrechen")
             }
