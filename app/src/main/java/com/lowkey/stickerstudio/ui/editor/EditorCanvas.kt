@@ -75,6 +75,30 @@ fun EditorCanvas(
                     if (currentState.value.mode != EditorMode.OBJECT) {
                         return@pointerInput
                     }
+                    detectTransformGestures { _, pan, zoom, rotation ->
+                        val snapshot = currentState.value
+                        val id = gestureLayerId
+                        val layer = snapshot.layers.firstOrNull { it.id == id }
+                        if (snapshot.mode == EditorMode.OBJECT && layer != null) {
+                            if (zoom != 1f || rotation != 0f) {
+                                transforming = true
+                            }
+                            if (transforming) {
+                                currentOnTransform.value(
+                                    layer.id,
+                                    layer.scale * zoom,
+                                    layer.rotation + rotation
+                                )
+                            } else {
+                                currentOnMove.value(layer.id, pan / snapshot.viewScale)
+                            }
+                        }
+                    }
+                }
+                .pointerInput(state.mode) {
+                    if (currentState.value.mode != EditorMode.OBJECT) {
+                        return@pointerInput
+                    }
                     detectTapGestures(
                         onPress = { position ->
                             val snapshot = currentState.value
@@ -110,30 +134,6 @@ fun EditorCanvas(
                             }
                         }
                     )
-                }
-                .pointerInput(state.mode) {
-                    if (currentState.value.mode != EditorMode.OBJECT) {
-                        return@pointerInput
-                    }
-                    detectTransformGestures { _, pan, zoom, rotation ->
-                        val snapshot = currentState.value
-                        val id = gestureLayerId
-                        val layer = snapshot.layers.firstOrNull { it.id == id }
-                        if (snapshot.mode == EditorMode.OBJECT && layer != null) {
-                            if (zoom != 1f || rotation != 0f) {
-                                transforming = true
-                            }
-                            if (transforming) {
-                                currentOnTransform.value(
-                                    layer.id,
-                                    layer.scale * zoom,
-                                    layer.rotation + rotation
-                                )
-                            } else {
-                                currentOnMove.value(layer.id, pan / snapshot.viewScale)
-                            }
-                        }
-                    }
                 }
         ) {
             drawCheckerboard()
