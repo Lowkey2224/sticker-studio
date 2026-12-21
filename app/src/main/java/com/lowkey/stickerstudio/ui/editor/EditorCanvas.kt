@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,12 +46,15 @@ private const val CheckerTileSizePx = 25f
 private val CheckerColorA = Color(0xFF2C3A47)
 private val CheckerColorB = Color(0xFF3A4A5A)
 private val GridColor = Color.White.copy(alpha = 0.12f)
+private val SelectionColor = Color(0xFF64B5EF)
+private val DeleteHandleColor = Color(0xFFE06666)
 
 @Composable
 fun EditorCanvas(
     state: EditorState,
     modifier: Modifier = Modifier,
     onSelectLayer: (String?) -> Unit = {},
+    onDeleteLayer: (String) -> Unit = {},
     onMoveLayer: (String, Offset) -> Unit = { _, _ -> },
     onTransformLayer: (String, Float, Float) -> Unit = { _, _, _ -> },
     onPanView: (Offset) -> Unit = {},
@@ -63,6 +67,7 @@ fun EditorCanvas(
     val textMeasurer = rememberTextMeasurer()
     val currentState = rememberUpdatedState(state)
     val currentOnSelect = rememberUpdatedState(onSelectLayer)
+    val currentOnDelete = rememberUpdatedState(onDeleteLayer)
     val currentOnMove = rememberUpdatedState(onMoveLayer)
     val currentOnTransform = rememberUpdatedState(onTransformLayer)
     val currentOnPanView = rememberUpdatedState(onPanView)
@@ -83,10 +88,43 @@ fun EditorCanvas(
                 .fillMaxSize()
                 .testTag(EditorCanvasTestTag)
                 .pointerInput(Unit) {
+                    val handleHitRadius = 48.dp.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val snapshot = currentState.value
-                        val hit = if (snapshot.mode == EditorMode.OBJECT) {
+                        val selectedLayer = snapshot.layers.firstOrNull {
+                            it.id == snapshot.selectedId
+                        }
+                        val selection = if (snapshot.mode == EditorMode.OBJECT &&
+                            selectedLayer != null
+                        ) {
+                            selectionGeometry(
+                                layer = selectedLayer,
+                                bounds = layerSize(selectedLayer, measureText),
+                                viewScale = snapshot.viewScale,
+                                viewOffset = snapshot.viewOffset
+                            )
+                        } else {
+                            null
+                        }
+                        val activeHandle = selection?.let {
+                            hitTestSelectionHandle(down.position, it, handleHitRadius)
+                        }
+                        val handleSession = if (activeHandle == SelectionHandle.TRANSFORM &&
+                            selectedLayer != null
+                        ) {
+                            SelectionTransformSession(
+                                initialLayer = selectedLayer,
+                                viewScale = snapshot.viewScale,
+                                viewOffset = snapshot.viewOffset,
+                                downPosition = down.position
+                            )
+                        } else {
+                            null
+                        }
+                        val hit = if (snapshot.mode == EditorMode.OBJECT &&
+                            activeHandle == null
+                        ) {
                             hitTestLayer(
                                 layers = snapshot.layers,
                                 screenPoint = down.position,
@@ -99,8 +137,11 @@ fun EditorCanvas(
                         }
                         val session = EditorGestureSession(snapshot, hit)
                         session.start(down.id.value, down.position)
+                        var handleDragging = false
                         val dispatch: (EditorGestureAction) -> Unit = { action ->
                             when (action) {
+                                is EditorGestureAction.DeleteLayer ->
+                                    currentOnDelete.value(action.id)
                                 is EditorGestureAction.MoveLayer ->
                                     currentOnMove.value(action.id, action.delta)
                                 is EditorGestureAction.TransformLayer ->
@@ -123,12 +164,31 @@ fun EditorCanvas(
                             val currentPositions = event.changes
                                 .filter { it.pressed }
                                 .associate { it.id.value to it.position }
-                            session.advance(
-                                currentPositions = currentPositions,
-                                touchSlop = viewConfiguration.touchSlop
-                            ).forEach(dispatch)
+                            val eventPosition = currentPositions.values.firstOrNull()
+                                ?: event.changes.firstOrNull()?.position
+                            if (eventPosition != null &&
+                                (eventPosition - down.position).getDistance() >
+                                viewConfiguration.touchSlop
+                            ) {
+                                handleDragging = true
+                            }
+                            if (handleSession != null && currentPositions.size == 1) {
+                                handleSession.advance(currentPositions.values.single())?.let(dispatch)
+                            } else if (activeHandle == null) {
+                                session.advance(
+                                    currentPositions = currentPositions,
+                                    touchSlop = viewConfiguration.touchSlop
+                                ).forEach(dispatch)
+                            }
                             if (event.changes.none { it.pressed }) {
-                                session.finish().forEach(dispatch)
+                                if (activeHandle == SelectionHandle.DELETE &&
+                                    !handleDragging && selectedLayer != null
+                                ) {
+                                    dispatch(EditorGestureAction.DeleteLayer(selectedLayer.id))
+                                }
+                                if (activeHandle == null) {
+                                    session.finish().forEach(dispatch)
+                                }
                                 break
                             }
                         }
@@ -200,6 +260,18 @@ fun EditorCanvas(
             if (gridEnabled) {
                 drawGrid()
             }
+
+            val selectedLayer = state.layers.firstOrNull { it.id == state.selectedId }
+            if (selectedLayer != null && state.mode == EditorMode.OBJECT) {
+                drawSelectionFrame(
+                    selectionGeometry(
+                        layer = selectedLayer,
+                        bounds = layerSize(selectedLayer, measureText),
+                        viewScale = state.viewScale,
+                        viewOffset = state.viewOffset
+                    )
+                )
+            }
         }
 
         Row(
@@ -249,6 +321,69 @@ fun EditorCanvas(
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.drawSelectionFrame(geometry: SelectionGeometry) {
+    val strokeWidth = 2.dp.toPx()
+    val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+    val corners = listOf(
+        geometry.topLeft,
+        geometry.topRight,
+        geometry.bottomRight,
+        geometry.bottomLeft
+    )
+    corners.forEachIndexed { index, start ->
+        drawLine(
+            color = SelectionColor,
+            start = start,
+            end = corners[(index + 1) % corners.size],
+            strokeWidth = strokeWidth,
+            pathEffect = dash
+        )
+    }
+    drawSelectionHandle(geometry.topLeft, DeleteHandleColor, true)
+    drawSelectionHandle(geometry.bottomRight, SelectionColor, false)
+}
+
+private fun DrawScope.drawSelectionHandle(
+    center: Offset,
+    color: Color,
+    isDelete: Boolean
+) {
+    val radius = 12.dp.toPx()
+    val strokeWidth = 2.dp.toPx()
+    drawCircle(color = color, radius = radius, center = center)
+    if (isDelete) {
+        val offset = 5.dp.toPx()
+        drawLine(
+            color = Color.White,
+            start = center - Offset(offset, offset),
+            end = center + Offset(offset, offset),
+            strokeWidth = strokeWidth
+        )
+        drawLine(
+            color = Color.White,
+            start = center + Offset(-offset, offset),
+            end = center + Offset(offset, -offset),
+            strokeWidth = strokeWidth
+        )
+    } else {
+        val start = center + Offset(-6.dp.toPx(), 6.dp.toPx())
+        val end = center + Offset(6.dp.toPx(), -6.dp.toPx())
+        drawLine(color = Color.White, start = start, end = end, strokeWidth = strokeWidth)
+        drawLine(
+            color = Color.White,
+            start = end,
+            end = end + Offset(-5.dp.toPx(), 0f),
+            strokeWidth = strokeWidth
+        )
+        drawLine(
+            color = Color.White,
+            start = end,
+            end = end + Offset(0f, 5.dp.toPx()),
+            strokeWidth = strokeWidth
+        )
     }
 }
 

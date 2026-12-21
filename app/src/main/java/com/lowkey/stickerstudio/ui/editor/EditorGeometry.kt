@@ -116,6 +116,7 @@ private fun mapCentroid(positions: Map<Long, Offset>): Offset =
         positions.size.toFloat()
 
 internal sealed interface EditorGestureAction {
+    data class DeleteLayer(val id: String) : EditorGestureAction
     data class MoveLayer(val id: String, val delta: Offset) : EditorGestureAction
     data class TransformLayer(
         val id: String,
@@ -210,5 +211,87 @@ internal class EditorGestureSession(
         if (!automaticViewMode) return emptyList()
         automaticViewMode = false
         return listOf(EditorGestureAction.ChangeMode(initialState.mode))
+    }
+}
+
+internal enum class SelectionHandle {
+    DELETE,
+    TRANSFORM
+}
+
+internal data class SelectionGeometry(
+    val topLeft: Offset,
+    val topRight: Offset,
+    val bottomRight: Offset,
+    val bottomLeft: Offset
+)
+
+internal fun selectionGeometry(
+    layer: StickerLayer,
+    bounds: Size,
+    viewScale: Float,
+    viewOffset: Offset
+): SelectionGeometry = SelectionGeometry(
+    topLeft = layerToScreen(Offset.Zero, layer, viewScale, viewOffset),
+    topRight = layerToScreen(Offset(bounds.width, 0f), layer, viewScale, viewOffset),
+    bottomRight = layerToScreen(
+        Offset(bounds.width, bounds.height),
+        layer,
+        viewScale,
+        viewOffset
+    ),
+    bottomLeft = layerToScreen(Offset(0f, bounds.height), layer, viewScale, viewOffset)
+)
+
+internal fun hitTestSelectionHandle(
+    screenPoint: Offset,
+    geometry: SelectionGeometry,
+    hitRadius: Float
+): SelectionHandle? {
+    val deleteDistance = (screenPoint - geometry.topLeft).getDistance()
+    val transformDistance = (screenPoint - geometry.bottomRight).getDistance()
+    return when {
+        deleteDistance < hitRadius && deleteDistance <= transformDistance ->
+            SelectionHandle.DELETE
+        transformDistance < hitRadius -> SelectionHandle.TRANSFORM
+        else -> null
+    }
+}
+
+internal class SelectionTransformSession(
+    private val initialLayer: StickerLayer,
+    private val viewScale: Float,
+    private val viewOffset: Offset,
+    downPosition: Offset
+) {
+    private val initialLocal = screenToLayer(
+        downPosition,
+        initialLayer,
+        viewScale,
+        viewOffset
+    )
+    private val initialDistance = initialLocal.getDistance()
+    private val initialAngle = Math.toDegrees(
+        atan2(initialLocal.y.toDouble(), initialLocal.x.toDouble())
+    ).toFloat()
+
+    fun advance(screenPosition: Offset): EditorGestureAction.TransformLayer? {
+        if (initialDistance == 0f) return null
+        val currentLocal = screenToLayer(
+            screenPosition,
+            initialLayer,
+            viewScale,
+            viewOffset
+        )
+        val currentDistance = currentLocal.getDistance()
+        val currentAngle = Math.toDegrees(
+            atan2(currentLocal.y.toDouble(), currentLocal.x.toDouble())
+        ).toFloat()
+        return EditorGestureAction.TransformLayer(
+            id = initialLayer.id,
+            scale = (initialLayer.scale * currentDistance / initialDistance)
+                .coerceAtLeast(MinLayerScale),
+            rotation = initialLayer.rotation + normalizeAngle(currentAngle - initialAngle)
+        )
     }
 }

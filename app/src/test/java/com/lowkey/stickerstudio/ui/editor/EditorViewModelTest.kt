@@ -47,6 +47,15 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun transformLayer_clampsScaleToVisibleMinimum() {
+        viewModel.addLayer(textLayer("one"))
+
+        viewModel.transformLayer("one", scale = 0f)
+
+        assertEquals(MinLayerScale, viewModel.state.value.layers.single().scale, 0f)
+    }
+
+    @Test
     fun selectLayer_selectsExistingLayerAndClearsSelection() {
         viewModel.addLayer(textLayer("one"))
         viewModel.addLayer(textLayer("two"))

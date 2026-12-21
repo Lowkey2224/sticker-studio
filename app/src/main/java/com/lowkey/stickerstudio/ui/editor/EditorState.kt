@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 internal const val MinViewScale = 1f
 internal const val MaxViewScale = 8f
+internal const val MinLayerScale = 0.1f
 
 sealed interface LayerImage
 
