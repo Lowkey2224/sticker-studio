@@ -31,19 +31,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Clean and build all variants
-        run: ./gradlew --no-daemon :app:clean :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Build, test, coverage, and lint
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:jacocoTestReport :app:lintDebug
 
-      - name: Run JVM unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
-
-      - name: Generate JaCoCo coverage report
-        run: ./gradlew --no-daemon :app:jacocoTestReport
-
-      - name: Run Android Lint
-        run: ./gradlew --no-daemon :app:lintDebug
+      - name: Build release APK
+        if: github.event_name == 'push'
+        run: ./gradlew :app:assembleRelease
 
       - name: Upload release APK
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
           name: release-apk
@@ -64,7 +60,7 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_7_pro
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew :app:connectedDebugAndroidTest
 
       - name: Verify instrumentation results
         run: |
