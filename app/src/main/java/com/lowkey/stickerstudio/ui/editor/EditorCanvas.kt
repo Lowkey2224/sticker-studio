@@ -1,16 +1,18 @@
 package com.lowkey.stickerstudio.ui.editor
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +31,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -48,16 +52,23 @@ fun EditorCanvas(
     modifier: Modifier = Modifier,
     onSelectLayer: (String?) -> Unit = {},
     onMoveLayer: (String, Offset) -> Unit = { _, _ -> },
-    onTransformLayer: (String, Float, Float) -> Unit = { _, _, _ -> }
+    onTransformLayer: (String, Float, Float) -> Unit = { _, _, _ -> },
+    onPanView: (Offset) -> Unit = {},
+    onZoomView: (Float, Offset) -> Unit = { _, _ -> },
+    onResetView: () -> Unit = {},
+    onModeChange: (EditorMode) -> Unit = {}
 ) {
     var gridEnabled by remember { mutableStateOf(false) }
-    var gestureLayerId by remember { mutableStateOf<String?>(null) }
     var selectionBeforeDown by remember { mutableStateOf<String?>(null) }
     val textMeasurer = rememberTextMeasurer()
     val currentState = rememberUpdatedState(state)
     val currentOnSelect = rememberUpdatedState(onSelectLayer)
     val currentOnMove = rememberUpdatedState(onMoveLayer)
     val currentOnTransform = rememberUpdatedState(onTransformLayer)
+    val currentOnPanView = rememberUpdatedState(onPanView)
+    val currentOnZoomView = rememberUpdatedState(onZoomView)
+    val currentOnResetView = rememberUpdatedState(onResetView)
+    val currentOnModeChange = rememberUpdatedState(onModeChange)
     val measureText: (TextSpec) -> Size = { spec ->
         val result = textMeasurer.measure(
             text = spec.text,
@@ -71,78 +82,59 @@ fun EditorCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(EditorCanvasTestTag)
-                .pointerInput(state.mode) {
-                    if (currentState.value.mode != EditorMode.OBJECT) {
-                        return@pointerInput
-                    }
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val snapshot = currentState.value
-                        val hit = hitTestLayer(
-                            layers = snapshot.layers,
-                            screenPoint = down.position,
-                            viewScale = snapshot.viewScale,
-                            viewOffset = snapshot.viewOffset,
-                            measureText = measureText
-                        )
-                        gestureLayerId = hit?.id
-                        val initialScale = hit?.scale ?: 1f
-                        val initialRotation = hit?.rotation ?: 0f
-                        var previousPositions = mapOf(down.id.value to down.position)
-                        var cumulativeZoom = 1f
-                        var cumulativeRotation = 0f
-                        var dragDistance = 0f
-                        var transforming = false
+                        val hit = if (snapshot.mode == EditorMode.OBJECT) {
+                            hitTestLayer(
+                                layers = snapshot.layers,
+                                screenPoint = down.position,
+                                viewScale = snapshot.viewScale,
+                                viewOffset = snapshot.viewOffset,
+                                measureText = measureText
+                            )
+                        } else {
+                            null
+                        }
+                        val session = EditorGestureSession(snapshot, hit)
+                        session.start(down.id.value, down.position)
+                        val dispatch: (EditorGestureAction) -> Unit = { action ->
+                            when (action) {
+                                is EditorGestureAction.MoveLayer ->
+                                    currentOnMove.value(action.id, action.delta)
+                                is EditorGestureAction.TransformLayer ->
+                                    currentOnTransform.value(
+                                        action.id,
+                                        action.scale,
+                                        action.rotation
+                                    )
+                                is EditorGestureAction.PanView ->
+                                    currentOnPanView.value(action.delta)
+                                is EditorGestureAction.ZoomView ->
+                                    currentOnZoomView.value(action.scale, action.focus)
+                                is EditorGestureAction.ChangeMode ->
+                                    currentOnModeChange.value(action.mode)
+                            }
+                        }
 
                         while (true) {
                             val event = awaitPointerEvent()
                             val currentPositions = event.changes
                                 .filter { it.pressed }
                                 .associate { it.id.value to it.position }
-                            val transformation = calculateGestureTransformation(
-                                previousPositions,
-                                currentPositions
-                            )
-                            val layerId = gestureLayerId
-                            if (transformation != null && layerId != null &&
-                                currentState.value.mode == EditorMode.OBJECT
-                            ) {
-                                if (currentPositions.size == 1) {
-                                    if (!transforming) {
-                                        dragDistance += transformation.pan.getDistance()
-                                        if (dragDistance > viewConfiguration.touchSlop) {
-                                            currentOnMove.value(
-                                                layerId,
-                                                transformation.pan / snapshot.viewScale
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    if (transformation.zoom != 1f ||
-                                        transformation.rotation != 0f
-                                    ) {
-                                        transforming = true
-                                    }
-                                    if (transforming) {
-                                        cumulativeZoom *= transformation.zoom
-                                        cumulativeRotation += transformation.rotation
-                                        currentOnTransform.value(
-                                            layerId,
-                                            initialScale * cumulativeZoom,
-                                            initialRotation + cumulativeRotation
-                                        )
-                                    }
-                                }
+                            session.advance(
+                                currentPositions = currentPositions,
+                                touchSlop = viewConfiguration.touchSlop
+                            ).forEach(dispatch)
+                            if (event.changes.none { it.pressed }) {
+                                session.finish().forEach(dispatch)
+                                break
                             }
-                            previousPositions = currentPositions
-                            if (event.changes.none { it.pressed }) break
                         }
                     }
                 }
-                .pointerInput(state.mode) {
-                    if (currentState.value.mode != EditorMode.OBJECT) {
-                        return@pointerInput
-                    }
+                .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = { position ->
                             val snapshot = currentState.value
@@ -155,7 +147,6 @@ fun EditorCanvas(
                                     viewOffset = snapshot.viewOffset,
                                     measureText = measureText
                                 )
-                                gestureLayerId = hit?.id
                                 if (hit != null) {
                                     currentOnSelect.value(hit.id)
                                 }
@@ -163,17 +154,20 @@ fun EditorCanvas(
                         },
                         onDoubleTap = { position ->
                             val snapshot = currentState.value
-                            if (snapshot.mode == EditorMode.OBJECT) {
-                                val hit = hitTestLayer(
-                                    layers = snapshot.layers,
-                                    screenPoint = position,
-                                    viewScale = snapshot.viewScale,
-                                    viewOffset = snapshot.viewOffset,
-                                    measureText = measureText
-                                )
-                                currentOnSelect.value(
-                                    if (hit?.id == selectionBeforeDown) null else hit?.id
-                                )
+                            when (snapshot.mode) {
+                                EditorMode.VIEW -> currentOnResetView.value()
+                                EditorMode.OBJECT -> {
+                                    val hit = hitTestLayer(
+                                        layers = snapshot.layers,
+                                        screenPoint = position,
+                                        viewScale = snapshot.viewScale,
+                                        viewOffset = snapshot.viewOffset,
+                                        measureText = measureText
+                                    )
+                                    currentOnSelect.value(
+                                        if (hit?.id == selectionBeforeDown) null else hit?.id
+                                    )
+                                }
                             }
                         }
                     )
@@ -231,6 +225,30 @@ fun EditorCanvas(
                 )
             }
         }
+
+        IconButton(
+            onClick = {
+                onModeChange(
+                    if (state.mode == EditorMode.VIEW) EditorMode.OBJECT else EditorMode.VIEW
+                )
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .testTag(EditorModeToggleTestTag)
+                .semantics { contentDescription = "Modus wechseln" }
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = CircleShape
+            ) {
+                Text(
+                    text = if (state.mode == EditorMode.VIEW) "✋" else "👆",
+                    modifier = Modifier.padding(12.dp),
+                    fontSize = 24.sp
+                )
+            }
+        }
     }
 }
 
@@ -283,6 +301,7 @@ internal fun checkerboardColor(column: Int, row: Int): Color =
     if ((column + row) % 2 == 0) CheckerColorA else CheckerColorB
 
 internal const val EditorCanvasTestTag = "editorCanvas"
+internal const val EditorModeToggleTestTag = "editorModeToggle"
 
 internal fun zoomBadgeText(viewScale: Float): String =
     "${(viewScale * 100).roundToInt()} %"

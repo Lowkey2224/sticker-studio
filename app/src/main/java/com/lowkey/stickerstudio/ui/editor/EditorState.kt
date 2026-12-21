@@ -4,6 +4,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 
+internal const val MinViewScale = 1f
+internal const val MaxViewScale = 8f
+
 sealed interface LayerImage
 
 data class ImageSpec(val bitmap: ImageBitmap) : LayerImage

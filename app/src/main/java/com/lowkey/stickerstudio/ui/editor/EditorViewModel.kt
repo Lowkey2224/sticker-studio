@@ -66,6 +66,37 @@ class EditorViewModel : ViewModel() {
         }
     }
 
+    fun setMode(mode: EditorMode) {
+        mutate { current -> current.copy(mode = mode) }
+    }
+
+    fun panView(delta: Offset) {
+        mutate { current ->
+            current.copy(viewOffset = current.viewOffset + delta)
+        }
+    }
+
+    fun zoomView(scale: Float, focus: Offset) {
+        mutate { current ->
+            if (current.viewScale <= 0f) {
+                current
+            } else {
+                val newScale = scale.coerceIn(MinViewScale, MaxViewScale)
+                val scaleRatio = newScale / current.viewScale
+                current.copy(
+                    viewScale = newScale,
+                    viewOffset = focus - (focus - current.viewOffset) * scaleRatio
+                )
+            }
+        }
+    }
+
+    fun resetView() {
+        mutate { current ->
+            current.copy(viewScale = MinViewScale, viewOffset = Offset.Zero)
+        }
+    }
+
     fun undo(): Boolean {
         if (undoSnapshots.isEmpty()) return false
 

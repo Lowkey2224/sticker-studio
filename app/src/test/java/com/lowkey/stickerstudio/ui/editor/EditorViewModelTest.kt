@@ -107,6 +107,28 @@ class EditorViewModelTest {
         assertFalse(viewModel.undo())
     }
 
+
+    @Test
+    fun viewControlsPanZoomClampAndReset() {
+        viewModel.setMode(EditorMode.OBJECT)
+        viewModel.panView(Offset(10f, 20f))
+        viewModel.zoomView(2f, Offset(100f, 100f))
+
+        assertEquals(EditorMode.OBJECT, viewModel.state.value.mode)
+        assertEquals(2f, viewModel.state.value.viewScale, 0f)
+        assertEquals(Offset(-80f, -60f), viewModel.state.value.viewOffset)
+
+        viewModel.zoomView(100f, Offset.Zero)
+        assertEquals(8f, viewModel.state.value.viewScale, 0f)
+        viewModel.zoomView(0f, Offset.Zero)
+        assertEquals(1f, viewModel.state.value.viewScale, 0f)
+
+        viewModel.panView(Offset(5f, 5f))
+        viewModel.resetView()
+        assertEquals(1f, viewModel.state.value.viewScale, 0f)
+        assertEquals(Offset.Zero, viewModel.state.value.viewOffset)
+    }
+
     private fun textLayer(id: String) = StickerLayer(
         id = id,
         image = TextSpec(text = id)
