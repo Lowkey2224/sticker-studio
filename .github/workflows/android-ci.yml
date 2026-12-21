@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   build:
@@ -31,14 +32,90 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Clean and build all variants
-        run: ./gradlew --no-daemon :app:clean :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Build, test, coverage, and lint
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:jacocoTestReport :app:lintDebug
 
-      - name: Run JVM unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+      - name: Generate coverage summary
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-      - name: Run Android Lint
-        run: ./gradlew --no-daemon :app:lintDebug
+          report = Path("app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml")
+          if not report.exists():
+              print("No coverage report found, skipping comment")
+              Path("coverage-summary.md").write_text("")
+              raise SystemExit(0)
+
+          tree = ET.parse(report)
+          root = tree.getroot()
+
+          counters = {}
+          for counter in root.findall("counter"):
+              t = counter.attrib["type"]
+              counters[t] = {
+                  "missed": int(counter.attrib["missed"]),
+                  "covered": int(counter.attrib["covered"]),
+              }
+
+          def pct(c):
+              total = c["missed"] + c["covered"]
+              return (c["covered"] / total * 100) if total > 0 else 0.0
+
+          lines = [
+              "## Coverage Report",
+              "",
+              "| Metric | Covered | Missed | Coverage |",
+              "|---|---|---|---|",
+          ]
+          for metric in ["INSTRUCTION", "BRANCH", "LINE", "METHOD", "CLASS"]:
+              if metric in counters:
+                  c = counters[metric]
+                  lines.append(
+                      f"| {metric.title()} | {c['covered']} | {c['missed']} | {pct(c):.1f}% |"
+                  )
+
+          lines.append("")
+          lines.append("### Per-file line coverage")
+          lines.append("")
+          lines.append("| File | Lines | Coverage |")
+          lines.append("|---|---|---|")
+
+          for pkg in root.findall("package"):
+              for sf in pkg.findall("sourcefile"):
+                  name = f"{pkg.attrib['name']}/{sf.attrib['name']}"
+                  line_counter = sf.find("counter[@type='LINE']")
+                  if line_counter is not None:
+                      missed = int(line_counter.attrib["missed"])
+                      covered = int(line_counter.attrib["covered"])
+                      total = missed + covered
+                      p = (covered / total * 100) if total > 0 else 0.0
+                      lines.append(f"| {name} | {total} | {p:.0f}% |")
+
+          Path("coverage-summary.md").write_text("\n".join(lines))
+          print("Coverage summary generated")
+          PY
+
+      - name: Comment coverage on PR
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: coverage
+          path: coverage-summary.md
+
+      - name: Build release APK
+        if: github.event_name == 'push'
+        run: ./gradlew :app:assembleRelease
+
+      - name: Upload release APK
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Enable KVM
         run: |
@@ -53,7 +130,7 @@ jobs:
           target: default
           arch: x86_64
           profile: pixel_7_pro
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          script: ./gradlew :app:connectedDebugAndroidTest
 
       - name: Verify instrumentation results
         run: |
@@ -88,5 +165,33 @@ jobs:
             app/build/reports/
             app/build/outputs/androidTest-results/
             app/build/outputs/logs/
+            app/build/reports/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  dependency-check:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: '.'
+          format: json
+          output: trivy-report.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-report
+          path: trivy-report.json
           if-no-files-found: ignore
           retention-days: 14
