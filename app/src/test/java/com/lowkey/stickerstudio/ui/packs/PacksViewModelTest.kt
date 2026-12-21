@@ -204,8 +204,14 @@ class PacksViewModelTest {
 
         viewModel.moveSticker(reordered.first(), -1)
         assertEquals(listOf("s2", "s1", "s3"), viewModel.getStickers("p1").first().map { it.id })
+    }
+
+    @Test
+    fun moveStickerRejectsInvalidDirection() {
+        val (_, _, viewModel) = fixture()
+
         assertThrows(IllegalArgumentException::class.java) {
-            runTest { viewModel.moveSticker(first, 2) }
+            runTest { viewModel.moveSticker(sticker("s1", "/tmp/a.webp"), 2) }
         }
     }
 
