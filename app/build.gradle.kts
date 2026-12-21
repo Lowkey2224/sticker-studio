@@ -96,7 +96,7 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     )))
 }
 
-dependencyCheck {
+extensions.configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension>("dependencyCheck") {
     formats = listOf("HTML", "JSON")
     failBuildOnCVSS = 7.0f
 }
