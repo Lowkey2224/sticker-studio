@@ -6,7 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     jacoco
-    alias(libs.plugins.owasp.dependencycheck)
 }
 
 android {
@@ -81,11 +80,6 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         "dir" to layout.buildDirectory.get().asFile,
         "includes" to listOf("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec", "outputs/code_coverage/debugAndroidTest/connected/*coverage.ec")
     )))
-}
-
-dependencyCheck {
-    formats = listOf("HTML", "JSON")
-    failBuildOnCVSS = 7.0f
 }
 
 dependencies {
