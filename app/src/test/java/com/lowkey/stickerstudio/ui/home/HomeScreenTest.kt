@@ -1,7 +1,8 @@
 package com.lowkey.stickerstudio.ui.home
 
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.lowkey.stickerstudio.data.StickerSpecs
@@ -26,19 +27,19 @@ class HomeScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Sticker Studio").assertExists()
-        composeRule.onNodeWithText("Sticker erstellen").assertExists()
-        composeRule.onNodeWithText("Neues Stickerpaket").assertExists()
-        composeRule.onNodeWithText("Telegram-Formate").assertExists()
-        composeRule.onNodeWithText(
+        composeRule.onAllNodesWithText("Sticker Studio").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Sticker erstellen").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Neues Stickerpaket").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Telegram-Formate").assertCountEquals(1)
+        composeRule.onAllNodesWithText(
             "Statisch: PNG / WEBP · 512 px · max. 512 KB"
-        ).assertExists()
-        composeRule.onNodeWithText(
+        ).assertCountEquals(1)
+        composeRule.onAllNodesWithText(
             "Animiert: TGS · 512 px · max. 64 KB"
-        ).assertExists()
-        composeRule.onNodeWithText(
+        ).assertCountEquals(1)
+        composeRule.onAllNodesWithText(
             "Video: VP9 / WEBM · 512 px · max. 256 KB · max. 3 s"
-        ).assertExists()
+        ).assertCountEquals(1)
     }
 
     @Test
