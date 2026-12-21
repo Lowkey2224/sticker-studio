@@ -51,7 +51,8 @@ class NavGraphTest {
             }
         }
 
-        composeRule.onNodeWithText("Katze").performScrollTo().performClick()
+        composeRule.onNodeWithText("Zuletzt bearbeitet").performScrollTo()
+        composeRule.onNodeWithText("Katze").performClick()
         composeRule.waitForIdle()
 
         assertEquals(EDITOR_ROUTE, navController.currentDestination?.route)
