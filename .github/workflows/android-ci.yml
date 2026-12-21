@@ -37,8 +37,22 @@ jobs:
       - name: Run JVM unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
+      - name: Generate JaCoCo coverage report
+        run: ./gradlew --no-daemon :app:jacocoTestReport
+
       - name: Run Android Lint
         run: ./gradlew --no-daemon :app:lintDebug
+
+      - name: Run OWASP dependency-check
+        run: ./gradlew --no-daemon :app:dependencyCheckAnalyze
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Enable KVM
         run: |
@@ -88,5 +102,7 @@ jobs:
             app/build/reports/
             app/build/outputs/androidTest-results/
             app/build/outputs/logs/
+            app/build/reports/jacoco/
+            app/build/reports/dependency-check/
           if-no-files-found: ignore
           retention-days: 14
