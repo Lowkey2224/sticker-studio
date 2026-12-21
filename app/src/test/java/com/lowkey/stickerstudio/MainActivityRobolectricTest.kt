@@ -20,7 +20,9 @@ class MainActivityRobolectricTest {
     }
 
     @Test
-    fun appLaunchesAndShowsDarkThemeHint() {
-        composeRule.onAllNodesWithText("Dark Theme Test").assertCountEquals(1)
+    fun appLaunchesAndShowsBottomNavigation() {
+        composeRule.onAllNodesWithText("Start").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Pakete").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Einst.").assertCountEquals(1)
     }
 }
