@@ -15,22 +15,31 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.room.Room
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.lowkey.stickerstudio.data.AppDatabase
+import com.lowkey.stickerstudio.data.StickerRepository
 import com.lowkey.stickerstudio.ui.home.HomeScreen
 import com.lowkey.stickerstudio.ui.home.HomeViewModel
+import com.lowkey.stickerstudio.ui.packs.PackDetailScreen
 import com.lowkey.stickerstudio.ui.packs.PacksScreen
+import com.lowkey.stickerstudio.ui.packs.PacksViewModel
+import com.lowkey.stickerstudio.ui.packs.PacksViewModelFactory
 
 const val HOME_ROUTE = "home"
 const val PACKS_ROUTE = "packs"
+const val PACK_DETAIL_ROUTE = "packs/{packId}"
 const val SETTINGS_ROUTE = "settings"
 const val EDITOR_ROUTE = "editor/{stickerId}"
 
@@ -47,6 +56,7 @@ private val BottomNavItems = listOf(
 )
 
 fun editorRoute(stickerId: String): String = "editor/${Uri.encode(stickerId)}"
+fun packDetailRoute(packId: String): String = "packs/${Uri.encode(packId)}"
 
 internal fun pickedImageRoute(uri: Uri?): String? =
     uri?.let { editorRoute(it.toString()) }
@@ -55,6 +65,16 @@ internal fun pickedImageRoute(uri: Uri?): String? =
 fun StickerStudioApp(
     navController: NavHostController = rememberNavController()
 ) {
+    val context = LocalContext.current
+    val packRepository = remember {
+        val database = Room.databaseBuilder(
+            context.applicationContext,
+            AppDatabase::class.java,
+            "sticker-studio.db"
+        ).build()
+        StickerRepository(database.packDao(), database.stickerDao())
+    }
+    val packsViewModelFactory = remember { PacksViewModelFactory(packRepository, context) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -63,7 +83,8 @@ fun StickerStudioApp(
             NavigationBar {
                 BottomNavItems.forEach { item ->
                     NavigationBarItem(
-                        selected = currentRoute == item.route,
+                        selected = currentRoute == item.route ||
+                            (item.route == PACKS_ROUTE && currentRoute == PACK_DETAIL_ROUTE),
                         onClick = {
                             navController.navigate(item.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -110,7 +131,25 @@ fun StickerStudioApp(
                 )
             }
             composable(PACKS_ROUTE) {
-                PacksScreen(packs = emptyList())
+                val packsViewModel: PacksViewModel = viewModel(
+                    factory = packsViewModelFactory
+                )
+                PacksScreen(
+                    viewModel = packsViewModel,
+                    onPackClick = { pack ->
+                        navController.navigate(packDetailRoute(pack.id))
+                    }
+                )
+            }
+            composable(PACK_DETAIL_ROUTE) { entry ->
+                val packsViewModel: PacksViewModel = viewModel(
+                    factory = packsViewModelFactory
+                )
+                PackDetailScreen(
+                    viewModel = packsViewModel,
+                    packId = entry.arguments?.getString("packId").orEmpty(),
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable(SETTINGS_ROUTE) {
                 PlaceholderScreen("Einstellungen")

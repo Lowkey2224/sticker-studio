@@ -71,6 +71,12 @@ class NavGraphTest {
         assertNull(pickedImageRoute(null))
     }
 
+
+    @Test
+    fun packDetailRouteEncodesPackId() {
+        assertEquals("packs/pack%2F1", packDetailRoute("pack/1"))
+    }
+
     @Test
     fun editorRouteEncodesStickerId() {
         assertEquals(
