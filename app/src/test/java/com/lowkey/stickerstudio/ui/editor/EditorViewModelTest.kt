@@ -115,8 +115,11 @@ class EditorViewModelTest {
         viewModel.moveLayer("one", Offset(10f, 20f))
         val afterMove = viewModel.state.value
 
+        assertTrue(viewModel.canUndo())
+        assertFalse(viewModel.canRedo())
         assertTrue(viewModel.undo())
         assertEquals(afterAdd, viewModel.state.value)
+        assertTrue(viewModel.canRedo())
         assertTrue(viewModel.undo())
         assertEquals(EditorState(), viewModel.state.value)
         assertFalse(viewModel.undo())

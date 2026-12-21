@@ -13,6 +13,8 @@ import com.lowkey.stickerstudio.data.StickerSpecs
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class WebpExportResult(
     val data: ByteArray,
@@ -98,6 +100,22 @@ internal fun writeWebpToUri(context: Context, uri: Uri, data: ByteArray) {
     val output = context.contentResolver.openOutputStream(uri)
         ?: throw IOException("Cannot open export destination")
     output.use { it.write(data) }
+}
+
+internal suspend fun saveWebpExport(
+    context: Context,
+    uri: Uri,
+    data: ByteArray,
+    packId: String?,
+    emoji: String,
+    onAddToPack: suspend (String, String, Uri) -> Unit
+) {
+    withContext(Dispatchers.IO) {
+        writeWebpToUri(context, uri, data)
+    }
+    if (packId != null) {
+        onAddToPack(packId, emoji.trim(), uri)
+    }
 }
 
 internal fun formatFileSize(bytes: Int): String =

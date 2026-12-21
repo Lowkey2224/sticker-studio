@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.lowkey.stickerstudio.data.StickerSpecs
 import java.io.File
 import java.util.Random
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,6 +118,31 @@ class StickerExporterTest {
         )
 
         assertArrayEquals(data, file.readBytes())
+        file.delete()
+    }
+
+    @Test
+    fun saveWebpExportWritesBeforeAddingTrimmedEmojiToPack() = runTest {
+        val file = File.createTempFile("sticker-pack-export", ".webp")
+        val data = byteArrayOf(4, 3, 2, 1)
+        var added: Triple<String, String, Uri>? = null
+        var bytesWhenAdded = 0
+
+        saveWebpExport(
+            context = ApplicationProvider.getApplicationContext(),
+            uri = Uri.fromFile(file),
+            data = data,
+            packId = "p1",
+            emoji = " 🎉 ",
+            onAddToPack = { packId, emoji, uri ->
+                bytesWhenAdded = file.readBytes().size
+                added = Triple(packId, emoji, uri)
+            }
+        )
+
+        assertArrayEquals(data, file.readBytes())
+        assertEquals(data.size, bytesWhenAdded)
+        assertEquals(Triple("p1", "🎉", Uri.fromFile(file)), added)
         file.delete()
     }
 
