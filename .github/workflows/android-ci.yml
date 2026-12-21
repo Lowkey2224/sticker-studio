@@ -33,7 +33,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Build, test, coverage, and lint
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:jacocoTestReport :app:lintDebug
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:jacocoTestReport :app:jacocoTestCoverageVerification :app:lintDebug
 
       - name: Generate coverage summary
         if: github.event_name == 'pull_request'
