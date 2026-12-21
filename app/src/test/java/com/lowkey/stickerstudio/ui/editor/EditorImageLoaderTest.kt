@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.lowkey.stickerstudio.ui.editor
 
 import android.content.Context

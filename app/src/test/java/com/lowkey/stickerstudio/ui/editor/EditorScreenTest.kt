@@ -3,12 +3,14 @@ package com.lowkey.stickerstudio.ui.editor
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,11 +51,13 @@ class EditorScreenTest {
         composeRule.onNodeWithTag(CropToolTestTag).assertIsEnabled()
         composeRule.onNodeWithTag(TextToolTestTag).assertExists()
         composeRule.onNodeWithTag(EmojiToolTestTag).assertExists()
+        composeRule.onNodeWithTag(DrawToolTestTag).assertExists()
         composeRule.onNodeWithTag(ExportToolTestTag).assertIsEnabled()
         composeRule.onNodeWithTag(EditorUndoTestTag).assertIsEnabled()
         composeRule.onNodeWithTag(EditorRedoTestTag).assertIsNotEnabled()
 
-        composeRule.onNodeWithTag(EmojiToolTestTag).performClick()
+        composeRule.onNodeWithTag(EmojiToolTestTag)
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag(emojiOptionTestTag("🎉")).performClick()
         assertEquals(1, viewModel.state.value.layers.size)
 

@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -68,13 +69,18 @@ fun StickerStudioApp(
     navController: NavHostController = rememberNavController()
 ) {
     val context = LocalContext.current
-    val packRepository = remember {
-        val database = Room.databaseBuilder(
+    val database = remember {
+        Room.databaseBuilder(
             context.applicationContext,
             AppDatabase::class.java,
             "sticker-studio.db"
         ).build()
+    }
+    val packRepository = remember(database) {
         StickerRepository(database.packDao(), database.stickerDao())
+    }
+    DisposableEffect(database) {
+        onDispose { database.close() }
     }
     val packsViewModelFactory = remember { PacksViewModelFactory(packRepository, context) }
     val backStackEntry by navController.currentBackStackEntryAsState()

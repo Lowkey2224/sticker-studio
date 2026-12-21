@@ -118,6 +118,7 @@ fun EditorScreen(
                     viewModel = viewModel,
                     showLayerChips = false
                 )
+                DrawTool(viewModel)
             }
             statusMessage?.let {
                 Text(
