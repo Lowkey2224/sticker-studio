@@ -236,6 +236,7 @@ fun EditorCanvas(
                 translate(state.viewOffset.x, state.viewOffset.y)
                 scale(state.viewScale, state.viewScale, pivot = Offset.Zero)
             }) {
+                state.baseBitmap?.let { bitmap -> drawImage(bitmap) }
                 state.layers.forEach { layer ->
                     withTransform({
                         translate(layer.offset.x, layer.offset.y)

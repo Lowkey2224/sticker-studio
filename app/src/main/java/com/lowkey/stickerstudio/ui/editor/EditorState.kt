@@ -41,5 +41,6 @@ data class EditorState(
     val selectedId: String? = null,
     val viewScale: Float = 1f,
     val viewOffset: Offset = Offset.Zero,
-    val mode: EditorMode = EditorMode.VIEW
+    val mode: EditorMode = EditorMode.VIEW,
+    val baseBitmap: ImageBitmap? = null
 )

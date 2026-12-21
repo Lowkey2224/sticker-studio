@@ -1,6 +1,7 @@
 package com.lowkey.stickerstudio.ui.editor
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,10 @@ class EditorViewModel : ViewModel() {
 
     private val undoSnapshots = ArrayDeque<EditorState>()
     private val redoSnapshots = ArrayDeque<EditorState>()
+
+    fun setBaseBitmap(bitmap: ImageBitmap) {
+        mutate { current -> current.copy(baseBitmap = bitmap) }
+    }
 
     fun addLayer(layer: StickerLayer) {
         mutate { current ->
