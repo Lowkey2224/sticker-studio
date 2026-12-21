@@ -8,10 +8,10 @@ import kotlin.math.sin
 
 internal fun layerSize(
     layer: StickerLayer,
-    measureText: (TextSpec) -> Size
+    measureLayer: (LayerImage) -> Size
 ): Size = when (val image = layer.image) {
     is ImageSpec -> Size(image.bitmap.width.toFloat(), image.bitmap.height.toFloat())
-    is TextSpec -> measureText(image)
+    is TextSpec, is EmojiSpec -> measureLayer(image)
 }
 
 internal fun screenToLayer(
@@ -45,14 +45,14 @@ internal fun hitTestLayer(
     screenPoint: Offset,
     viewScale: Float,
     viewOffset: Offset,
-    measureText: (TextSpec) -> Size
+    measureLayer: (LayerImage) -> Size
 ): StickerLayer? {
     if (viewScale <= 0f) return null
 
     return layers.asReversed().firstOrNull { layer ->
         if (layer.scale <= 0f) return@firstOrNull false
         val localPoint = screenToLayer(screenPoint, layer, viewScale, viewOffset)
-        val bounds = layerSize(layer, measureText)
+        val bounds = layerSize(layer, measureLayer)
         localPoint.x >= 0f && localPoint.y >= 0f &&
             localPoint.x <= bounds.width && localPoint.y <= bounds.height
     }

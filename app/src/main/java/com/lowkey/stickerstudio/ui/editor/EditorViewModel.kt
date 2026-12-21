@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 class EditorViewModel : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
@@ -23,6 +24,15 @@ class EditorViewModel : ViewModel() {
                 selectedId = layer.id
             )
         }
+    }
+
+    fun addTextLayer(spec: TextSpec, id: String = UUID.randomUUID().toString()) {
+        addLayer(StickerLayer(id = id, image = spec))
+    }
+
+    fun addEmojiLayer(emoji: String, id: String = UUID.randomUUID().toString()) {
+        require(emoji.isNotBlank()) { "Emoji must not be blank" }
+        addLayer(StickerLayer(id = id, image = EmojiSpec(emoji = emoji)))
     }
 
     fun removeLayer(id: String) {
