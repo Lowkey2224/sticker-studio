@@ -60,7 +60,7 @@ android {
 
 tasks.withType<Test>().configureEach {
     extensions.configure<JacocoTaskExtension> {
-        includeNoLocationClasses = true
+        isIncludeNoLocationClasses = true
     }
 }
 
