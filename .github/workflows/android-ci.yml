@@ -104,41 +104,28 @@ jobs:
           retention-days: 14
 
   dependency-check:
-    name: OWASP dependency-check
+    name: Dependency vulnerability scan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    continue-on-error: true
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@0.28.0
         with:
-          distribution: temurin
-          java-version: "17"
+          scan-type: fs
+          scan-ref: '.'
+          format: json
+          output: trivy-report.json
+          severity: HIGH,CRITICAL
+          exit-code: '1'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v5
-
-      - name: Cache dependency-check database
-        uses: actions/cache@v5
-        with:
-          path: ~/.dependency-check
-          key: dependency-check-db-${{ runner.os }}
-          restore-keys: |
-            dependency-check-db-${{ runner.os }}-
-
-      - name: Run OWASP dependency-check
-        run: ./gradlew --no-daemon :app:dependencyCheckAnalyze
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-
-      - name: Upload dependency-check report
+      - name: Upload Trivy report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: dependency-check-report
-          path: app/build/reports/dependency-check/
+          name: trivy-report
+          path: trivy-report.json
           if-no-files-found: ignore
           retention-days: 14
