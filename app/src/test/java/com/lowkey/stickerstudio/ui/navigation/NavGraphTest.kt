@@ -47,6 +47,7 @@ class NavGraphTest {
         }
 
         composeRule.onNodeWithText("Katze").performClick()
+        composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText("Sticker: mock-cat").assertCountEquals(1)
     }
