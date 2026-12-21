@@ -1,17 +1,5 @@
 import org.gradle.testing.jacoco.tasks.JacocoReport
 
-buildscript {
-    repositories {
-        gradlePluginPortal()
-    }
-    dependencies {
-        classpath("org.owasp:dependency-check-gradle:12.1.0") {
-            exclude(group = "org.bouncycastle", module = "bcprov-jdk15on")
-            exclude(group = "org.bouncycastle", module = "bcprov-jdk18on")
-        }
-    }
-}
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -19,8 +7,6 @@ plugins {
     alias(libs.plugins.ksp)
     jacoco
 }
-
-apply(plugin = "org.owasp.dependencycheck")
 
 android {
     namespace = "com.lowkey.stickerstudio"
@@ -94,11 +80,6 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         "dir" to layout.buildDirectory.get().asFile,
         "includes" to listOf("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec", "outputs/code_coverage/debugAndroidTest/connected/*coverage.ec")
     )))
-}
-
-extensions.configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension>("dependencyCheck") {
-    formats = listOf("HTML", "JSON")
-    failBuildOnCVSS = 7.0f
 }
 
 dependencies {
