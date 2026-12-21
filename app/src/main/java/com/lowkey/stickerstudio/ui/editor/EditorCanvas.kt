@@ -88,7 +88,7 @@ fun EditorCanvas(
                         gestureLayerId = hit?.id
                         val initialScale = hit?.scale ?: 1f
                         val initialRotation = hit?.rotation ?: 0f
-                        var previousPositions = mapOf(down.id to down.position)
+                        var previousPositions = mapOf(down.id.value to down.position)
                         var cumulativeZoom = 1f
                         var cumulativeRotation = 0f
                         var dragDistance = 0f
@@ -98,7 +98,7 @@ fun EditorCanvas(
                             val event = awaitPointerEvent()
                             val currentPositions = event.changes
                                 .filter { it.pressed }
-                                .associate { it.id to it.position }
+                                .associate { it.id.value to it.position }
                             val transformation = calculateGestureTransformation(
                                 previousPositions,
                                 currentPositions
