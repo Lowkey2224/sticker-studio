@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,7 +47,7 @@ class NavGraphTest {
             }
         }
 
-        composeRule.onNodeWithText("Katze").performClick()
+        composeRule.onNodeWithText("Katze").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText("Editor").assertCountEquals(1)
