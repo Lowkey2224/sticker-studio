@@ -1,3 +1,4 @@
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
@@ -56,6 +57,25 @@ jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
+val coverageFileFilter = listOf(
+    "**/R.class", "**/R$*.class", "**/BuildConfig.*",
+    "**/Manifest*.*", "**/*Test*.*", "android/**/*.*"
+)
+
+val coverageClassDirectories = fileTree(mapOf(
+    "dir" to layout.buildDirectory.dir("tmp/kotlin-classes/debug").get().asFile,
+    "includes" to listOf("**/com/lowkey/stickerstudio/**"),
+    "excludes" to coverageFileFilter
+))
+
+val coverageExecutionData = fileTree(mapOf(
+    "dir" to layout.buildDirectory.get().asFile,
+    "includes" to listOf(
+        "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec",
+        "outputs/code_coverage/debugAndroidTest/connected/*coverage.ec"
+    )
+))
+
 tasks.register<JacocoReport>("jacocoTestReport") {
     dependsOn("testDebugUnitTest")
 
@@ -64,22 +84,26 @@ tasks.register<JacocoReport>("jacocoTestReport") {
         html.required.set(true)
     }
 
-    val fileFilter = listOf(
-        "**/R.class", "**/R$*.class", "**/BuildConfig.*",
-        "**/Manifest*.*", "**/*Test*.*", "android/**/*.*"
-    )
-    val debugTree = fileTree(mapOf(
-        "dir" to layout.buildDirectory.dir("tmp/kotlin-classes/debug").get().asFile,
-        "includes" to listOf("**/com/lowkey/stickerstudio/**"),
-        "excludes" to fileFilter
-    ))
-
-    classDirectories.setFrom(files(debugTree))
+    classDirectories.setFrom(files(coverageClassDirectories))
     sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
-    executionData.setFrom(fileTree(mapOf(
-        "dir" to layout.buildDirectory.get().asFile,
-        "includes" to listOf("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec", "outputs/code_coverage/debugAndroidTest/connected/*coverage.ec")
-    )))
+    executionData.setFrom(files(coverageExecutionData))
+}
+
+tasks.register<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn("jacocoTestReport")
+
+    classDirectories.setFrom(files(coverageClassDirectories))
+    executionData.setFrom(files(coverageExecutionData))
+
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = 0.60.toBigDecimal()
+            }
+        }
+    }
 }
 
 dependencies {
