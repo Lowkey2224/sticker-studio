@@ -272,7 +272,7 @@ fun CropOverlay(
                             hitRadius = hitRadius
                         )
                     },
-                    onDrag = { amount ->
+                    onDrag = { _, amount ->
                         val corner = activeCorner ?: return@detectDragGestures
                         currentCallback.value(
                             dragCropCorner(
