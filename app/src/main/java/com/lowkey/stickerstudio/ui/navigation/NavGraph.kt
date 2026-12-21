@@ -47,7 +47,8 @@ private val BottomNavItems = listOf(
 
 fun editorRoute(stickerId: String): String = "editor/${Uri.encode(stickerId)}"
 
-internal fun pickedImageRoute(uri: Uri?): String? = uri?.let(::editorRoute)
+internal fun pickedImageRoute(uri: Uri?): String? =
+    uri?.let { editorRoute(it.toString()) }
 
 @Composable
 fun StickerStudioApp() {
