@@ -3,12 +3,14 @@ package com.lowkey.stickerstudio.ui.editor
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
@@ -57,11 +59,13 @@ class DrawingToolTest {
         composeRule.onNodeWithTag(ApplyDrawingTestTag).assertIsNotEnabled()
         composeRule.drawStroke()
         composeRule.onNodeWithTag(ApplyDrawingTestTag).assertIsEnabled()
-        composeRule.onNodeWithTag(DrawingUndoTestTag).performClick()
+        composeRule.onNodeWithTag(DrawingUndoTestTag)
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag(ApplyDrawingTestTag).assertIsNotEnabled()
 
         composeRule.drawStroke()
-        composeRule.onNodeWithTag(DrawingClearTestTag).performClick()
+        composeRule.onNodeWithTag(DrawingClearTestTag)
+            .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag(ApplyDrawingTestTag).assertIsNotEnabled()
 
         composeRule.drawStroke()
