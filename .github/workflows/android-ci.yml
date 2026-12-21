@@ -43,8 +43,18 @@ jobs:
       - name: Run Android Lint
         run: ./gradlew --no-daemon :app:lintDebug
 
+      - name: Cache dependency-check database
+        uses: actions/cache@v5
+        with:
+          path: ~/.dependency-check
+          key: dependency-check-db-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            dependency-check-db-${{ runner.os }}-
+
       - name: Run OWASP dependency-check
         run: ./gradlew --no-daemon :app:dependencyCheckAnalyze
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
       - name: Upload release APK
         uses: actions/upload-artifact@v7

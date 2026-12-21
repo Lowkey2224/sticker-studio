@@ -99,8 +99,6 @@ tasks.register<JacocoReport>("jacocoTestReport") {
 extensions.configure<org.owasp.dependencycheck.gradle.extension.DependencyCheckExtension>("dependencyCheck") {
     formats = listOf("HTML", "JSON")
     failBuildOnCVSS = 7.0f
-    analyzers.ossIndex.enabled.set(true)
-    analyzers.nvd.enabled.set(false)
 }
 
 dependencies {
