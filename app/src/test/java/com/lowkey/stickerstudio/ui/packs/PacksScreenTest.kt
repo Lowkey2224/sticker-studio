@@ -1,11 +1,11 @@
 package com.lowkey.stickerstudio.ui.packs
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,15 +36,19 @@ class PacksScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Meine Pakete").assertExists()
-        composeRule.onNodeWithText("Reisen").assertExists()
-        composeRule.onNodeWithText("Tiere").assertExists()
-        composeRule.onNodeWithText("✈️ · 2 Sticker").assertExists()
-        composeRule.onNodeWithText("🐼 · 2 Sticker").assertExists()
-        composeRule.onNodeWithText("✓ bereit").assertExists()
-        composeRule.onNodeWithText("in Arbeit").assertExists()
-        composeRule.onNodeWithContentDescription("Fortschritt: 100 %").assertExists()
-        composeRule.onNodeWithContentDescription("Fortschritt: 50 %").assertExists()
+        composeRule.onAllNodesWithText("Meine Pakete").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Reisen").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Tiere").assertCountEquals(1)
+        composeRule.onAllNodesWithText("✈️ · 2 Sticker").assertCountEquals(1)
+        composeRule.onAllNodesWithText("🐼 · 2 Sticker").assertCountEquals(1)
+        composeRule.onAllNodesWithText("✓ bereit").assertCountEquals(1)
+        composeRule.onAllNodesWithText("in Arbeit").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(
+            "Fortschritt: 100 %"
+        ).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(
+            "Fortschritt: 50 %"
+        ).assertCountEquals(1)
     }
 
     @Test
@@ -64,7 +68,7 @@ class PacksScreenTest {
         }
 
         composeRule.onNodeWithText("➕").performClick()
-        composeRule.onNodeWithText("Neues Stickerpaket").assertExists()
+        composeRule.onAllNodesWithText("Neues Stickerpaket").assertCountEquals(1)
         composeRule.onNodeWithText("Erstellen").assertIsNotEnabled()
 
         composeRule.onNodeWithTag("packNameInput").performTextInput("  Mein Pack  ")
@@ -74,7 +78,7 @@ class PacksScreenTest {
 
         assertEquals("Mein Pack", createdName)
         assertEquals("🎉", createdEmoji)
-        composeRule.onNodeWithText("Neues Stickerpaket").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Neues Stickerpaket").assertCountEquals(0)
     }
 
     private fun packItem(
