@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,17 +43,23 @@ class NavGraphTest {
 
     @Test
     fun recentStickerOpensEditorPlaceholder() {
+        lateinit var navController: NavHostController
         composeRule.setContent {
+            navController = rememberNavController()
             StickerStudioTheme {
-                StickerStudioApp()
+                StickerStudioApp(navController)
             }
         }
 
         composeRule.onNodeWithText("Katze").performScrollTo().performClick()
         composeRule.waitForIdle()
 
+        assertEquals(EDITOR_ROUTE, navController.currentDestination?.route)
+        assertEquals(
+            "mock-cat",
+            navController.currentBackStackEntry?.arguments?.getString("stickerId")
+        )
         composeRule.onAllNodesWithText("Editor").assertCountEquals(1)
-        composeRule.onAllNodesWithText("Sticker: mock-cat").assertCountEquals(1)
     }
 
     @Test
