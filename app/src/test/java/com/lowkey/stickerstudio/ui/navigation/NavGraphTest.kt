@@ -1,12 +1,17 @@
 package com.lowkey.stickerstudio.ui.navigation
 
+import android.net.Uri
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +39,36 @@ class NavGraphTest {
 
         composeRule.onNodeWithText("Start").performClick()
         composeRule.onAllNodesWithText("Sticker Studio").assertCountEquals(1)
+    }
+
+    @Test
+    fun recentStickerOpensEditorPlaceholder() {
+        lateinit var navController: NavHostController
+        composeRule.setContent {
+            navController = rememberNavController()
+            StickerStudioTheme {
+                StickerStudioApp(navController)
+            }
+        }
+
+        composeRule.onNodeWithText("Telegram-Formate").performScrollTo()
+        composeRule.onNodeWithText("Katze").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(EDITOR_ROUTE, navController.currentDestination?.route)
+        assertEquals(
+            "mock-cat",
+            navController.currentBackStackEntry?.arguments?.getString("stickerId")
+        )
+        composeRule.onAllNodesWithText("Editor").assertCountEquals(1)
+    }
+
+    @Test
+    fun pickedImageRouteMapsUriAndIgnoresCancellation() {
+        val uri = Uri.parse("content://image/1")
+
+        assertEquals(editorRoute("content://image/1"), pickedImageRoute(uri))
+        assertNull(pickedImageRoute(null))
     }
 
     @Test

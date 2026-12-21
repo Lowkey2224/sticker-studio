@@ -1,6 +1,9 @@
 package com.lowkey.stickerstudio.ui.navigation
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +18,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lowkey.stickerstudio.ui.home.HomeScreen
+import com.lowkey.stickerstudio.ui.home.HomeViewModel
 import com.lowkey.stickerstudio.ui.packs.PacksScreen
 
 const val HOME_ROUTE = "home"
@@ -42,9 +48,13 @@ private val BottomNavItems = listOf(
 
 fun editorRoute(stickerId: String): String = "editor/${Uri.encode(stickerId)}"
 
+internal fun pickedImageRoute(uri: Uri?): String? =
+    uri?.let { editorRoute(it.toString()) }
+
 @Composable
-fun StickerStudioApp() {
-    val navController = rememberNavController()
+fun StickerStudioApp(
+    navController: NavHostController = rememberNavController()
+) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -76,7 +86,28 @@ fun StickerStudioApp() {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(HOME_ROUTE) {
-                HomeScreen()
+                val homeViewModel: HomeViewModel = viewModel()
+                val photoPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.PickVisualMedia()
+                ) { uri ->
+                    pickedImageRoute(uri)?.let { route ->
+                        navController.navigate(route)
+                    }
+                }
+                HomeScreen(
+                    onCreateSticker = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
+                    onNewPack = { navController.navigate(PACKS_ROUTE) },
+                    recentStickers = homeViewModel.recentStickers,
+                    onRecentStickerClick = { stickerId ->
+                        navController.navigate(editorRoute(stickerId))
+                    }
+                )
             }
             composable(PACKS_ROUTE) {
                 PacksScreen(packs = emptyList())
