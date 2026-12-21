@@ -3,10 +3,11 @@ package com.lowkey.stickerstudio.ui.editor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
@@ -47,7 +48,7 @@ class EditorCanvasTest {
             }
         }
 
-        composeRule.onNodeWithText("175 %").assertExists()
+        composeRule.onAllNodesWithText("175 %").assertCountEquals(1)
         composeRule.onNodeWithText("Raster").assertIsNotSelected()
         composeRule.onNodeWithText("Raster").performClick()
         composeRule.onNodeWithText("Raster").assertIsSelected()
