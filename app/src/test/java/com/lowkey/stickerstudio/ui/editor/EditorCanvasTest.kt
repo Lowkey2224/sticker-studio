@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,6 +63,17 @@ class EditorCanvasTest {
         composeRule.onNodeWithText("Raster").assertIsSelected()
     }
 
+
+    @Test
+    fun baseBitmapRendersOnCanvas() {
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(EditorState(baseBitmap = ImageBitmap(2, 2)))
+            }
+        }
+
+        composeRule.onAllNodesWithTag(EditorCanvasTestTag).assertCountEquals(1)
+    }
 
     @Test
     fun downSelectsTopmostLayer() {
