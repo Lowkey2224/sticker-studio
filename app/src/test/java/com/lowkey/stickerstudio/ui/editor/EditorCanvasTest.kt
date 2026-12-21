@@ -127,13 +127,15 @@ class EditorCanvasTest {
         )
         var transformedId: String? = null
         var transformedScale = 1f
+        var transformedRotation = 0f
         composeRule.setContent {
             StickerStudioTheme {
                 EditorCanvas(
                     state = state,
-                    onTransformLayer = { id, scale, _ ->
+                    onTransformLayer = { id, scale, rotation ->
                         transformedId = id
                         transformedScale = scale
+                        transformedRotation = rotation
                     }
                 )
             }
@@ -141,16 +143,19 @@ class EditorCanvasTest {
 
         composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
             down(0, Offset(5f, 5f))
-            down(1, Offset(30f, 5f))
-            moveTo(1, Offset(60f, 5f))
+            advanceEventTime(10)
+            down(1, Offset(15f, 5f))
+            advanceEventTime(10)
+            moveTo(1, Offset(5f, 25f))
+            advanceEventTime(10)
             up(1)
             up(0)
         }
 
         assertEquals("layer", transformedId)
         assertTrue(transformedScale > 1f)
+        assertTrue(transformedRotation > 0f)
     }
-
 
     @Test
     fun doubleTapSelectsPreviouslyUnselectedLayer() {
