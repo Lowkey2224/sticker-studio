@@ -311,6 +311,89 @@ class EditorCanvasTest {
         assertTrue(reset)
     }
 
+
+    @Test
+    fun deleteHandleDeletesSelectedLayerOnClick() {
+        val layer = imageLayer()
+        var deletedId: String? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = selectedState(layer),
+                    onDeleteLayer = { deletedId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(50f, 50f))
+            up()
+        }
+
+        assertEquals("layer", deletedId)
+    }
+
+    @Test
+    fun transformHandleDragScalesSelectedLayer() {
+        val layer = imageLayer()
+        var transformedId: String? = null
+        var transformedScale = 1f
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = selectedState(layer),
+                    onTransformLayer = { id, scale, _ ->
+                        transformedId = id
+                        transformedScale = scale
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(150f, 150f))
+            moveTo(Offset(200f, 200f))
+            up()
+        }
+
+        assertEquals("layer", transformedId)
+        assertEquals(1.5f, transformedScale, 0.001f)
+    }
+
+    @Test
+    fun draggingDeleteHandleDoesNotDeleteLayer() {
+        val layer = imageLayer()
+        var deletedId: String? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = selectedState(layer),
+                    onDeleteLayer = { deletedId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(50f, 50f))
+            moveTo(Offset(100f, 100f))
+            up()
+        }
+
+        assertNull(deletedId)
+    }
+
+    private fun imageLayer() = StickerLayer(
+        id = "layer",
+        image = ImageSpec(ImageBitmap(100, 100)),
+        offset = Offset(50f, 50f)
+    )
+
+    private fun selectedState(layer: StickerLayer) = EditorState(
+        layers = listOf(layer),
+        selectedId = layer.id,
+        mode = EditorMode.OBJECT
+    )
+
     @Test
     fun zoomBadgeRoundsViewScaleToPercent() {
         assertEquals("175 %", zoomBadgeText(1.75f))

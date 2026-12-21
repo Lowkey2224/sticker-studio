@@ -60,7 +60,7 @@ class EditorViewModel : ViewModel() {
     fun transformLayer(id: String, scale: Float? = null, rotation: Float? = null) {
         updateLayer(id) { layer ->
             layer.copy(
-                scale = scale ?: layer.scale,
+                scale = (scale ?: layer.scale).coerceAtLeast(MinLayerScale),
                 rotation = rotation ?: layer.rotation
             )
         }
