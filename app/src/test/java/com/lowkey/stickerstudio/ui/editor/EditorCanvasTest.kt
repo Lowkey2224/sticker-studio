@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -120,7 +121,7 @@ class EditorCanvasTest {
     }
 
     @Test
-    fun pinchTransformsHitLayer() {
+    fun rotationGestureTransformsHitLayerWithoutChangingScale() {
         val state = EditorState(
             layers = listOf(StickerLayer("layer", TextSpec("Hallo"))),
             mode = EditorMode.OBJECT
@@ -146,14 +147,14 @@ class EditorCanvasTest {
             advanceEventTime(10)
             down(1, Offset(15f, 5f))
             advanceEventTime(10)
-            moveTo(1, Offset(5f, 25f))
+            moveTo(1, Offset(5f, 15f))
             advanceEventTime(10)
             up(1)
             up(0)
         }
 
         assertEquals("layer", transformedId)
-        assertTrue(transformedScale > 1f)
+        assertEquals(1f, transformedScale, 0f)
         assertTrue(transformedRotation > 0f)
     }
 
@@ -204,6 +205,110 @@ class EditorCanvasTest {
         }
 
         assertNull(selectedId)
+    }
+
+
+    @Test
+    fun modeToggleRequestsOppositeMode() {
+        var requestedMode: EditorMode? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = EditorState(mode = EditorMode.VIEW),
+                    onModeChange = { requestedMode = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorModeToggleTestTag).performClick()
+
+        assertEquals(EditorMode.OBJECT, requestedMode)
+    }
+
+    @Test
+    fun viewDragPansInsteadOfMovingLayers() {
+        var pan: Offset? = null
+        var moved = false
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = EditorState(
+                        layers = listOf(StickerLayer("layer", TextSpec("Hallo"))),
+                        mode = EditorMode.VIEW
+                    ),
+                    onPanView = { pan = it },
+                    onMoveLayer = { _, _ -> moved = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(5f, 5f))
+            moveBy(Offset(20f, 10f))
+            up()
+        }
+
+        assertEquals(Offset(20f, 10f), pan)
+        assertFalse(moved)
+    }
+
+    @Test
+    fun objectPinchTemporarilySwitchesToViewZoom() {
+        val modes = mutableListOf<EditorMode>()
+        var zoomScale = 1f
+        var layerTransformed = false
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = EditorState(
+                        layers = listOf(StickerLayer("layer", TextSpec("Hallo"))),
+                        mode = EditorMode.OBJECT
+                    ),
+                    onModeChange = { modes += it },
+                    onZoomView = { scale, _ -> zoomScale = scale },
+                    onTransformLayer = { _, _, _ -> layerTransformed = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(0, Offset(5f, 5f))
+            advanceEventTime(10)
+            down(1, Offset(15f, 5f))
+            advanceEventTime(10)
+            moveTo(1, Offset(5f, 25f))
+            advanceEventTime(10)
+            up(1)
+            up(0)
+        }
+
+        assertEquals(EditorMode.VIEW, modes.firstOrNull())
+        assertEquals(EditorMode.OBJECT, modes.lastOrNull())
+        assertTrue(zoomScale > 1f)
+        assertFalse(layerTransformed)
+    }
+
+    @Test
+    fun doubleTapInViewModeResetsView() {
+        var reset = false
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = EditorState(viewScale = 2f, mode = EditorMode.VIEW),
+                    onResetView = { reset = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(5f, 5f))
+            up()
+            advanceEventTime(50)
+            down(Offset(5f, 5f))
+            up()
+        }
+
+        assertTrue(reset)
     }
 
     @Test

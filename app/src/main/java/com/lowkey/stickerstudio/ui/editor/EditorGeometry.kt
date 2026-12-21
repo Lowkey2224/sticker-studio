@@ -114,3 +114,101 @@ internal fun normalizeAngle(degrees: Float): Float =
 private fun mapCentroid(positions: Map<Long, Offset>): Offset =
     positions.values.fold(Offset.Zero) { sum, position -> sum + position } /
         positions.size.toFloat()
+
+internal sealed interface EditorGestureAction {
+    data class MoveLayer(val id: String, val delta: Offset) : EditorGestureAction
+    data class TransformLayer(
+        val id: String,
+        val scale: Float,
+        val rotation: Float
+    ) : EditorGestureAction
+    data class PanView(val delta: Offset) : EditorGestureAction
+    data class ZoomView(val scale: Float, val focus: Offset) : EditorGestureAction
+    data class ChangeMode(val mode: EditorMode) : EditorGestureAction
+}
+
+internal class EditorGestureSession(
+    private val initialState: EditorState,
+    hitLayer: StickerLayer?
+) {
+    private val layerId = hitLayer?.id
+    private var mode = initialState.mode
+    private var currentLayerScale = hitLayer?.scale ?: 1f
+    private var currentLayerRotation = hitLayer?.rotation ?: 0f
+    private var currentViewScale = initialState.viewScale
+    private var previousPositions: Map<Long, Offset> = emptyMap()
+    private var dragDistance = 0f
+    private var transformingLayer = false
+    private var automaticViewMode = false
+
+    fun start(pointerId: Long, position: Offset) {
+        previousPositions = mapOf(pointerId to position)
+    }
+
+    fun advance(
+        currentPositions: Map<Long, Offset>,
+        touchSlop: Float
+    ): List<EditorGestureAction> {
+        val previous = previousPositions
+        previousPositions = currentPositions
+        val transformation = calculateGestureTransformation(previous, currentPositions)
+            ?: return emptyList()
+        val actions = mutableListOf<EditorGestureAction>()
+
+        if (currentPositions.size == 1) {
+            if (mode == EditorMode.VIEW) {
+                dragDistance += transformation.pan.getDistance()
+                if (dragDistance > touchSlop) {
+                    actions += EditorGestureAction.PanView(transformation.pan)
+                }
+            } else if (!transformingLayer && layerId != null) {
+                dragDistance += transformation.pan.getDistance()
+                if (dragDistance > touchSlop) {
+                    actions += EditorGestureAction.MoveLayer(
+                        id = layerId,
+                        delta = transformation.pan / initialState.viewScale
+                    )
+                }
+            }
+            return actions
+        }
+
+        if (mode == EditorMode.OBJECT && transformation.zoom != 1f) {
+            mode = EditorMode.VIEW
+            automaticViewMode = true
+            actions += EditorGestureAction.ChangeMode(EditorMode.VIEW)
+        }
+
+        if (mode == EditorMode.VIEW) {
+            if (transformation.pan != Offset.Zero) {
+                actions += EditorGestureAction.PanView(transformation.pan)
+            }
+            if (transformation.zoom != 1f) {
+                currentViewScale = (currentViewScale * transformation.zoom)
+                    .coerceIn(MinViewScale, MaxViewScale)
+                actions += EditorGestureAction.ZoomView(
+                    scale = currentViewScale,
+                    focus = mapCentroid(currentPositions)
+                )
+            }
+        } else if (layerId != null &&
+            (transformation.zoom != 1f || transformation.rotation != 0f)
+        ) {
+            transformingLayer = true
+            currentLayerScale *= transformation.zoom
+            currentLayerRotation += transformation.rotation
+            actions += EditorGestureAction.TransformLayer(
+                id = layerId,
+                scale = currentLayerScale,
+                rotation = currentLayerRotation
+            )
+        }
+        return actions
+    }
+
+    fun finish(): List<EditorGestureAction> {
+        if (!automaticViewMode) return emptyList()
+        automaticViewMode = false
+        return listOf(EditorGestureAction.ChangeMode(initialState.mode))
+    }
+}
