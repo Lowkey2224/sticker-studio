@@ -44,16 +44,18 @@ jobs:
         run: ./gradlew --no-daemon :app:lintDebug
 
       - name: Run OWASP dependency-check
-        uses: dependency-check/Dependency-Check_Action@main
-        with:
-          project: sticker-studio
-          path: '.'
-          format: HTML
-          args: >
-            --failOnCVSS 7
-            --enableExperimental
-            --disableOssIndex
-          out: dependency-check-report
+        run: |
+          docker run --rm \
+            -v "$(pwd):/src" \
+            -v "$(pwd)/dependency-check-report:/report" \
+            owasp/dependency-check:latest \
+            --scan /src \
+            --format HTML \
+            --out /report \
+            --failOnCVSS 7 \
+            --disableOssIndex \
+            --exclude /src/.git \
+            --exclude /src/app/build
 
       - name: Upload release APK
         uses: actions/upload-artifact@v7
