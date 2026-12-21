@@ -87,13 +87,13 @@ class PackDetailScreenTest {
         }
 
         composeRule.onNodeWithTag(stickerTileTestTag("s1"))
-            .performSemanticsAction(SemanticsActions.LongClick)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
         composeRule.onNodeWithTag(StickerMoveLeftTestTag).assertIsNotEnabled()
         composeRule.onNodeWithTag(StickerMoveRightTestTag).performClick()
         assertEquals("s1" to 1, moved)
 
         composeRule.onNodeWithTag(stickerTileTestTag("s1"))
-            .performSemanticsAction(SemanticsActions.LongClick)
+            .performSemanticsAction(SemanticsActions.OnLongClick)
         composeRule.onNodeWithTag(StickerDeleteTestTag).performClick()
         assertEquals("s1", deleted)
     }
