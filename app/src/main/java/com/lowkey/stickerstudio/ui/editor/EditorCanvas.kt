@@ -54,10 +54,10 @@ fun EditorCanvas(
     var selectionBeforeDown by remember { mutableStateOf<String?>(null) }
     var transforming by remember { mutableStateOf(false) }
     val textMeasurer = rememberTextMeasurer()
-    val currentState by rememberUpdatedState(state)
-    val currentOnSelect by rememberUpdatedState(onSelectLayer)
-    val currentOnMove by rememberUpdatedState(onMoveLayer)
-    val currentOnTransform by rememberUpdatedState(onTransformLayer)
+    val currentState = rememberUpdatedState(state)
+    val currentOnSelect = rememberUpdatedState(onSelectLayer)
+    val currentOnMove = rememberUpdatedState(onMoveLayer)
+    val currentOnTransform = rememberUpdatedState(onTransformLayer)
     val measureText: (TextSpec) -> Size = { spec ->
         val result = textMeasurer.measure(
             text = spec.text,
