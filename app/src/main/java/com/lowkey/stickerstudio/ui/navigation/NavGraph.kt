@@ -30,12 +30,21 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lowkey.stickerstudio.data.AppDatabase
 import com.lowkey.stickerstudio.data.StickerRepository
+import com.lowkey.stickerstudio.data.telegram.AndroidStickerDataLoader
+import com.lowkey.stickerstudio.data.telegram.EncryptedTelegramTokenStore
+import com.lowkey.stickerstudio.data.telegram.HttpTelegramBotApi
+import com.lowkey.stickerstudio.data.telegram.TelegramPackPublisher
 import com.lowkey.stickerstudio.ui.home.HomeScreen
 import com.lowkey.stickerstudio.ui.home.HomeViewModel
 import com.lowkey.stickerstudio.ui.packs.PackDetailScreen
 import com.lowkey.stickerstudio.ui.packs.PacksScreen
 import com.lowkey.stickerstudio.ui.packs.PacksViewModel
 import com.lowkey.stickerstudio.ui.packs.PacksViewModelFactory
+import com.lowkey.stickerstudio.ui.packs.TelegramUploadViewModel
+import com.lowkey.stickerstudio.ui.packs.TelegramUploadViewModelFactory
+import com.lowkey.stickerstudio.ui.settings.SettingsScreen
+import com.lowkey.stickerstudio.ui.settings.SettingsViewModel
+import com.lowkey.stickerstudio.ui.settings.SettingsViewModelFactory
 
 const val HOME_ROUTE = "home"
 const val PACKS_ROUTE = "packs"
@@ -75,6 +84,19 @@ fun StickerStudioApp(
         StickerRepository(database.packDao(), database.stickerDao())
     }
     val packsViewModelFactory = remember { PacksViewModelFactory(packRepository, context) }
+    val telegramTokenStore = remember { EncryptedTelegramTokenStore(context) }
+    val telegramPublisher = remember {
+        TelegramPackPublisher(
+            api = HttpTelegramBotApi(),
+            loader = AndroidStickerDataLoader(context)
+        )
+    }
+    val settingsViewModelFactory = remember {
+        SettingsViewModelFactory(telegramTokenStore)
+    }
+    val telegramUploadViewModelFactory = remember {
+        TelegramUploadViewModelFactory(telegramPublisher, telegramTokenStore)
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -145,14 +167,23 @@ fun StickerStudioApp(
                 val packsViewModel: PacksViewModel = viewModel(
                     factory = packsViewModelFactory
                 )
+                val packId = entry.arguments?.getString("packId").orEmpty()
+                val telegramUploadViewModel: TelegramUploadViewModel = viewModel(
+                    key = "telegram-upload-$packId",
+                    factory = telegramUploadViewModelFactory
+                )
                 PackDetailScreen(
                     viewModel = packsViewModel,
-                    packId = entry.arguments?.getString("packId").orEmpty(),
-                    onBack = { navController.popBackStack() }
+                    packId = packId,
+                    onBack = { navController.popBackStack() },
+                    telegramUploadViewModel = telegramUploadViewModel
                 )
             }
             composable(SETTINGS_ROUTE) {
-                PlaceholderScreen("Einstellungen")
+                val settingsViewModel: SettingsViewModel = viewModel(
+                    factory = settingsViewModelFactory
+                )
+                SettingsScreen(settingsViewModel)
             }
             composable(EDITOR_ROUTE) { entry ->
                 EditorPlaceholderScreen(entry.arguments?.getString("stickerId").orEmpty())

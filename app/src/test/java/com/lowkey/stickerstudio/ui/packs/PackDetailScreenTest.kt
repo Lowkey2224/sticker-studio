@@ -100,6 +100,24 @@ class PackDetailScreenTest {
         assertEquals("s1", deleted)
     }
 
+    @Test
+    fun telegramButtonUsesPackDetailCallback() {
+        var published = false
+        composeRule.setContent {
+            StickerStudioTheme {
+                PackDetailScreen(
+                    pack = pack(),
+                    stickers = stickers(),
+                    onBack = {},
+                    onTelegramPublish = { published = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(TelegramPublishTestTag).performClick()
+        assertTrue(published)
+    }
+
     private fun pack() = Pack(
         id = "p1",
         name = "Reisen",

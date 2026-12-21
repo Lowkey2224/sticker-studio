@@ -45,6 +45,7 @@ import coil.compose.AsyncImage
 import com.lowkey.stickerstudio.data.Pack
 import com.lowkey.stickerstudio.data.Sticker
 import com.lowkey.stickerstudio.ui.editor.EmojiPickerDialog
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 @Composable
@@ -53,11 +54,15 @@ fun PackDetailScreen(
     packId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onExportComplete: (PackExportResult) -> Unit = {}
+    onExportComplete: (PackExportResult) -> Unit = {},
+    telegramUploadViewModel: TelegramUploadViewModel? = null
 ) {
     val pack by viewModel.getPack(packId).collectAsState(initial = null)
     val stickers by viewModel.getStickers(packId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val fallbackUploadState = remember { MutableStateFlow(TelegramUploadUiState()) }
+    val telegramState by (telegramUploadViewModel?.state ?: fallbackUploadState)
+        .collectAsState()
 
     PackDetailScreen(
         pack = pack,
@@ -73,7 +78,13 @@ fun PackDetailScreen(
         onMove = { sticker, direction ->
             scope.launch { viewModel.moveSticker(sticker, direction) }
         },
-        onExportComplete = onExportComplete
+        onExportComplete = onExportComplete,
+        telegramState = telegramState,
+        onTelegramPublish = {
+            pack?.let { currentPack ->
+                telegramUploadViewModel?.publish(currentPack, stickers)
+            }
+        }
     )
 }
 
@@ -86,7 +97,9 @@ fun PackDetailScreen(
     onEmojiChange: (Sticker, String) -> Unit = { _, _ -> },
     onDelete: (Sticker) -> Unit = {},
     onMove: (Sticker, Int) -> Unit = { _, _ -> },
-    onExportComplete: (PackExportResult) -> Unit = {}
+    onExportComplete: (PackExportResult) -> Unit = {},
+    telegramState: TelegramUploadUiState = TelegramUploadUiState(),
+    onTelegramPublish: () -> Unit = {}
 ) {
     var previewSticker by remember { mutableStateOf<Sticker?>(null) }
     var actionSticker by remember { mutableStateOf<Sticker?>(null) }
@@ -151,6 +164,15 @@ fun PackDetailScreen(
                     .fillMaxWidth()
                     .padding(16.dp),
                 onExportComplete = onExportComplete
+            )
+            TelegramPublishButton(
+                stickers = stickers,
+                state = telegramState,
+                onPublish = onTelegramPublish,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp)
             )
         }
     }
