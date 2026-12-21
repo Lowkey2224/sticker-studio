@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorGeometryTest {
-    private val textSize: (TextSpec) -> Size = { Size(100f, 50f) }
+    private val measureLayer: (LayerImage) -> Size = { Size(100f, 50f) }
 
     @Test
     fun hitTestReturnsTopmostLayer() {
@@ -21,10 +21,27 @@ class EditorGeometryTest {
             screenPoint = Offset(10f, 10f),
             viewScale = 1f,
             viewOffset = Offset.Zero,
-            measureText = textSize
+            measureLayer = measureLayer
         )
 
         assertEquals("top", hit?.id)
+    }
+
+
+    @Test
+    fun emojiLayerUsesMeasuredBoundsForHitTesting() {
+        val layer = StickerLayer("emoji", EmojiSpec("🎉"))
+
+        val hit = hitTestLayer(
+            layers = listOf(layer),
+            screenPoint = Offset(10f, 10f),
+            viewScale = 1f,
+            viewOffset = Offset.Zero,
+            measureLayer = measureLayer
+        )
+
+        assertEquals("emoji", hit?.id)
+        assertEquals(Size(100f, 50f), layerSize(layer, measureLayer))
     }
 
     @Test
@@ -63,23 +80,23 @@ class EditorGeometryTest {
         val inside = layerToScreen(Offset(12f, 7f), layer, 1.75f, Offset(9f, 14f))
         val outside = layerToScreen(Offset(120f, 7f), layer, 1.75f, Offset(9f, 14f))
 
-        assertTrue(hitTestLayer(listOf(layer), inside, 1.75f, Offset(9f, 14f), textSize) != null)
-        assertNull(hitTestLayer(listOf(layer), outside, 1.75f, Offset(9f, 14f), textSize))
+        assertTrue(hitTestLayer(listOf(layer), inside, 1.75f, Offset(9f, 14f), measureLayer) != null)
+        assertNull(hitTestLayer(listOf(layer), outside, 1.75f, Offset(9f, 14f), measureLayer))
     }
 
     @Test
     fun hitTestRejectsInvalidScalesAndOutsidePoints() {
         val layer = textLayer("layer")
 
-        assertFalse(hitTestLayer(listOf(layer), Offset(-1f, 10f), 1f, Offset.Zero, textSize) != null)
-        assertNull(hitTestLayer(listOf(layer), Offset(10f, 10f), 0f, Offset.Zero, textSize))
+        assertFalse(hitTestLayer(listOf(layer), Offset(-1f, 10f), 1f, Offset.Zero, measureLayer) != null)
+        assertNull(hitTestLayer(listOf(layer), Offset(10f, 10f), 0f, Offset.Zero, measureLayer))
         assertNull(
             hitTestLayer(
                 listOf(layer.copy(scale = 0f)),
                 Offset(10f, 10f),
                 1f,
                 Offset.Zero,
-                textSize
+                measureLayer
             )
         )
     }

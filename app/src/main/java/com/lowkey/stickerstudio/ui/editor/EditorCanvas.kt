@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -74,12 +75,8 @@ fun EditorCanvas(
     val currentOnZoomView = rememberUpdatedState(onZoomView)
     val currentOnResetView = rememberUpdatedState(onResetView)
     val currentOnModeChange = rememberUpdatedState(onModeChange)
-    val measureText: (TextSpec) -> Size = { spec ->
-        val result = textMeasurer.measure(
-            text = spec.text,
-            style = textStyle(spec)
-        )
-        Size(result.size.width.toFloat(), result.size.height.toFloat())
+    val measureLayer: (LayerImage) -> Size = { image ->
+        measureLayerImage(textMeasurer, image)
     }
 
     Box(modifier = modifier) {
@@ -100,7 +97,7 @@ fun EditorCanvas(
                         ) {
                             selectionGeometry(
                                 layer = selectedLayer,
-                                bounds = layerSize(selectedLayer, measureText),
+                                bounds = layerSize(selectedLayer, measureLayer),
                                 viewScale = snapshot.viewScale,
                                 viewOffset = snapshot.viewOffset
                             )
@@ -130,7 +127,7 @@ fun EditorCanvas(
                                 screenPoint = down.position,
                                 viewScale = snapshot.viewScale,
                                 viewOffset = snapshot.viewOffset,
-                                measureText = measureText
+                                measureLayer = measureLayer
                             )
                         } else {
                             null
@@ -205,7 +202,7 @@ fun EditorCanvas(
                                     screenPoint = position,
                                     viewScale = snapshot.viewScale,
                                     viewOffset = snapshot.viewOffset,
-                                    measureText = measureText
+                                    measureLayer = measureLayer
                                 )
                                 if (hit != null) {
                                     currentOnSelect.value(hit.id)
@@ -222,7 +219,7 @@ fun EditorCanvas(
                                         screenPoint = position,
                                         viewScale = snapshot.viewScale,
                                         viewOffset = snapshot.viewOffset,
-                                        measureText = measureText
+                                        measureLayer = measureLayer
                                     )
                                     currentOnSelect.value(
                                         if (hit?.id == selectionBeforeDown) null else hit?.id
@@ -252,6 +249,11 @@ fun EditorCanvas(
                                 text = image.text,
                                 style = textStyle(image)
                             )
+                            is EmojiSpec -> drawText(
+                                textMeasurer = textMeasurer,
+                                text = image.emoji,
+                                style = textStyle(image)
+                            )
                         }
                     }
                 }
@@ -266,7 +268,7 @@ fun EditorCanvas(
                 drawSelectionFrame(
                     selectionGeometry(
                         layer = selectedLayer,
-                        bounds = layerSize(selectedLayer, measureText),
+                        bounds = layerSize(selectedLayer, measureLayer),
                         viewScale = state.viewScale,
                         viewOffset = state.viewOffset
                     )
@@ -391,6 +393,28 @@ private fun textStyle(spec: TextSpec): TextStyle = TextStyle(
     color = spec.color,
     fontSize = spec.fontSizeSp.sp
 )
+
+private fun textStyle(spec: EmojiSpec): TextStyle = TextStyle(
+    fontSize = spec.fontSizeSp.sp
+)
+
+private fun measureLayerImage(
+    textMeasurer: TextMeasurer,
+    image: LayerImage
+): Size = when (image) {
+    is ImageSpec -> Size(image.bitmap.width.toFloat(), image.bitmap.height.toFloat())
+    is TextSpec -> measureText(textMeasurer, image.text, textStyle(image))
+    is EmojiSpec -> measureText(textMeasurer, image.emoji, textStyle(image))
+}
+
+private fun measureText(
+    textMeasurer: TextMeasurer,
+    text: String,
+    style: TextStyle
+): Size {
+    val result = textMeasurer.measure(text = text, style = style)
+    return Size(result.size.width.toFloat(), result.size.height.toFloat())
+}
 
 private fun DrawScope.drawCheckerboard() {
     val columns = ceil(size.width / CheckerTileSizePx).toInt()

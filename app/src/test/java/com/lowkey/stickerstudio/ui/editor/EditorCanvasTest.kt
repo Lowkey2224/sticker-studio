@@ -87,6 +87,30 @@ class EditorCanvasTest {
         assertEquals("top", selectedId)
     }
 
+
+    @Test
+    fun emojiLayerRendersAndUsesNormalHitTesting() {
+        var selectedId: String? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                EditorCanvas(
+                    state = EditorState(
+                        layers = listOf(StickerLayer("emoji", EmojiSpec("🎉"))),
+                        mode = EditorMode.OBJECT
+                    ),
+                    onSelectLayer = { selectedId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(EditorCanvasTestTag).performTouchInput {
+            down(Offset(5f, 5f))
+            up()
+        }
+
+        assertEquals("emoji", selectedId)
+    }
+
     @Test
     fun oneFingerDragMovesHitLayer() {
         val state = EditorState(

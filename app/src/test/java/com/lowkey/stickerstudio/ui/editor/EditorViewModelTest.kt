@@ -67,6 +67,37 @@ class EditorViewModelTest {
         assertNull(viewModel.state.value.selectedId)
     }
 
+
+    @Test
+    fun addTextLayer_createsAndSelectsNormalLayer() {
+        val spec = TextSpec(text = "Hallo", fontSizeSp = 32f)
+
+        viewModel.addTextLayer(spec, id = "text-id")
+
+        val layer = viewModel.state.value.layers.single()
+        assertEquals("text-id", layer.id)
+        assertEquals(spec, layer.image)
+        assertEquals("text-id", viewModel.state.value.selectedId)
+    }
+
+    @Test
+    fun addEmojiLayer_createsSelectsAndGeneratesUniqueIds() {
+        viewModel.addEmojiLayer("🎉", id = "emoji-id")
+        viewModel.addTextLayer(TextSpec("Hallo"))
+
+        val layers = viewModel.state.value.layers
+        assertEquals(EmojiSpec("🎉"), layers[0].image)
+        assertEquals("emoji-id", layers[0].id)
+        assertEquals(2, layers.size)
+        assertTrue(layers[0].id != layers[1].id)
+        assertEquals(layers[1].id, viewModel.state.value.selectedId)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun addEmojiLayer_rejectsBlankEmoji() {
+        viewModel.addEmojiLayer(" ")
+    }
+
     @Test
     fun removeLayer_removesLayerAndClearsSelection() {
         viewModel.addLayer(textLayer("one"))

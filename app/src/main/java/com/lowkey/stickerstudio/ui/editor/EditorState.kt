@@ -18,6 +18,11 @@ data class TextSpec(
     val color: Color = Color.White
 ) : LayerImage
 
+data class EmojiSpec(
+    val emoji: String,
+    val fontSizeSp: Float = 48f
+) : LayerImage
+
 data class StickerLayer(
     val id: String,
     val image: LayerImage,
