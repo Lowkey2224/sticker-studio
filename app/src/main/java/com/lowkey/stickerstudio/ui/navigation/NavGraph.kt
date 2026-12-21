@@ -4,9 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
@@ -14,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,6 +29,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lowkey.stickerstudio.data.AppDatabase
 import com.lowkey.stickerstudio.data.StickerRepository
+import com.lowkey.stickerstudio.ui.editor.EditorScreen
+import com.lowkey.stickerstudio.ui.editor.EditorViewModel
+import com.lowkey.stickerstudio.ui.editor.EditorViewModelFactory
 import com.lowkey.stickerstudio.ui.home.HomeScreen
 import com.lowkey.stickerstudio.ui.home.HomeViewModel
 import com.lowkey.stickerstudio.ui.packs.PackDetailScreen
@@ -155,7 +157,30 @@ fun StickerStudioApp(
                 PlaceholderScreen("Einstellungen")
             }
             composable(EDITOR_ROUTE) { entry ->
-                EditorPlaceholderScreen(entry.arguments?.getString("stickerId").orEmpty())
+                val stickerId = entry.arguments?.getString("stickerId").orEmpty()
+                val editorViewModelFactory = remember(stickerId) {
+                    EditorViewModelFactory(context, packRepository, stickerId)
+                }
+                val editorViewModel: EditorViewModel = viewModel(
+                    key = "editor-$stickerId",
+                    factory = editorViewModelFactory
+                )
+                val packsViewModel: PacksViewModel = viewModel(
+                    factory = packsViewModelFactory
+                )
+                val packs by packsViewModel.packs.collectAsState(initial = emptyList())
+                EditorScreen(
+                    viewModel = editorViewModel,
+                    packs = packs,
+                    onAddToPack = { packId, emoji, uri ->
+                        packsViewModel.addStickerToPack(
+                            packId = packId,
+                            filePath = uri.toString(),
+                            emoji = emoji
+                        )
+                    },
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }
@@ -171,19 +196,5 @@ fun PlaceholderScreen(
         contentAlignment = Alignment.Center
     ) {
         Text(title)
-    }
-}
-
-@Composable
-private fun EditorPlaceholderScreen(stickerId: String) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("Editor")
-        if (stickerId.isNotEmpty()) {
-            Text("Sticker: $stickerId")
-        }
     }
 }

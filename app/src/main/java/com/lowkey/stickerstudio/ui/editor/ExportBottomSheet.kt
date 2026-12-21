@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lowkey.stickerstudio.data.StickerSpecs
 import com.lowkey.stickerstudio.ui.packs.PackListItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun ExportTool(
@@ -37,7 +40,7 @@ fun ExportTool(
     modifier: Modifier = Modifier,
     onSaved: (Uri) -> Unit = {},
     packs: List<PackListItem> = emptyList(),
-    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
+    onAddToPack: suspend (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val state by viewModel.state.collectAsState()
     var showExport by remember { mutableStateOf(false) }
@@ -70,7 +73,7 @@ fun ExportBottomSheet(
     onSaved: (Uri) -> Unit = {},
     onSaveError: (Throwable) -> Unit = {},
     packs: List<PackListItem> = emptyList(),
-    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
+    onAddToPack: suspend (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val state by viewModel.state.collectAsState()
     ExportBottomSheet(
@@ -93,10 +96,11 @@ fun ExportBottomSheet(
     onSaveError: (Throwable) -> Unit = {},
     maxBytes: Int = StickerSpecs.STATIC_MAX_BYTES,
     packs: List<PackListItem> = emptyList(),
-    onAddToPack: (String, String, Uri) -> Unit = { _, _, _ -> }
+    onAddToPack: suspend (String, String, Uri) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
     val bitmap = remember(state, density.density, density.fontScale) {
         renderStickerComposite(state, density.density, density.fontScale)
     }
@@ -112,24 +116,32 @@ fun ExportBottomSheet(
     val currentSelectedPackId = rememberUpdatedState(selectedPackId)
     val currentPackEmoji = rememberUpdatedState(packEmoji)
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
     val createDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/webp")
     ) { uri ->
-        if (uri != null) {
-            try {
-                writeWebpToUri(context, uri, currentExport.value.data)
-                currentSelectedPackId.value?.let { packId ->
-                    currentOnAddToPack.value(
-                        packId,
-                        currentPackEmoji.value.trim(),
-                        uri
+        if (uri != null && !isSaving) {
+            isSaving = true
+            errorMessage = null
+            scope.launch {
+                try {
+                    saveWebpExport(
+                        context = context,
+                        uri = uri,
+                        data = currentExport.value.data,
+                        packId = currentSelectedPackId.value,
+                        emoji = currentPackEmoji.value,
+                        onAddToPack = currentOnAddToPack.value
                     )
+                    currentOnSaved.value(uri)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    errorMessage = error.message ?: "Speichern fehlgeschlagen"
+                    currentOnSaveError.value(error)
+                } finally {
+                    isSaving = false
                 }
-                errorMessage = null
-                currentOnSaved.value(uri)
-            } catch (error: Exception) {
-                errorMessage = error.message ?: "Speichern fehlgeschlagen"
-                currentOnSaveError.value(error)
             }
         }
     }
@@ -188,13 +200,13 @@ fun ExportBottomSheet(
                     errorMessage = null
                     createDocument.launch("sticker.webp")
                 },
-                enabled = export.withinLimit &&
+                enabled = !isSaving && export.withinLimit &&
                     (packs.isEmpty() || (selectedPackId != null && packEmoji.isNotBlank())),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(ExportSaveTestTag)
             ) {
-                Text("Speichern")
+                Text(if (isSaving) "Speichern…" else "Speichern")
             }
         }
     }

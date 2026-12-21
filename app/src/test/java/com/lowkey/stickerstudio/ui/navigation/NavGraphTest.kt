@@ -42,7 +42,7 @@ class NavGraphTest {
     }
 
     @Test
-    fun recentStickerOpensEditorPlaceholder() {
+    fun recentStickerOpensRealEditor() {
         lateinit var navController: NavHostController
         composeRule.setContent {
             navController = rememberNavController()
@@ -61,6 +61,8 @@ class NavGraphTest {
             navController.currentBackStackEntry?.arguments?.getString("stickerId")
         )
         composeRule.onAllNodesWithText("Editor").assertCountEquals(1)
+        composeRule.onAllNodesWithText("Export").assertCountEquals(1)
+        composeRule.onAllNodesWithText("🅰️ Text").assertCountEquals(1)
     }
 
     @Test

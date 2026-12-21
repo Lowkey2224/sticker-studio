@@ -3,17 +3,39 @@ package com.lowkey.stickerstudio.ui.editor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.UUID
 
-class EditorViewModel : ViewModel() {
+class EditorViewModel(
+    initialBitmapLoader: (suspend () -> ImageBitmap?)? = null
+) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
 
     private val undoSnapshots = ArrayDeque<EditorState>()
     private val redoSnapshots = ArrayDeque<EditorState>()
+
+    init {
+        if (initialBitmapLoader != null) {
+            viewModelScope.launch {
+                val bitmap = try {
+                    initialBitmapLoader()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                if (bitmap != null && _state.value.baseBitmap == null) {
+                    setBaseBitmap(bitmap)
+                }
+            }
+        }
+    }
 
     fun setBaseBitmap(bitmap: ImageBitmap) {
         mutate { current -> current.copy(baseBitmap = bitmap) }
@@ -111,6 +133,10 @@ class EditorViewModel : ViewModel() {
             current.copy(viewScale = MinViewScale, viewOffset = Offset.Zero)
         }
     }
+
+    fun canUndo(): Boolean = undoSnapshots.isNotEmpty()
+
+    fun canRedo(): Boolean = redoSnapshots.isNotEmpty()
 
     fun undo(): Boolean {
         if (undoSnapshots.isEmpty()) return false
