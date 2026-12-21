@@ -1,8 +1,8 @@
 package com.lowkey.stickerstudio
 
-import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,11 +16,11 @@ class MainActivityRobolectricTest {
 
     @Test
     fun appLaunchesAndShowsTitle() {
-        composeRule.onNodeWithText("Sticker Studio").assertExists()
+        composeRule.onAllNodesWithText("Sticker Studio").assertCountEquals(1)
     }
 
     @Test
     fun appLaunchesAndShowsDarkThemeHint() {
-        composeRule.onNodeWithText("Dark Theme Test").assertExists()
+        composeRule.onAllNodesWithText("Dark Theme Test").assertCountEquals(1)
     }
 }
