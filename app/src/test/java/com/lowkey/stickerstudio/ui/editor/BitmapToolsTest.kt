@@ -74,7 +74,7 @@ class BitmapToolsTest {
 
     @Test
     fun cropBitmapUsesNormalizedBoundsAndPreservesPixels() {
-        val colors = IntArray(16) { it }
+        val colors = IntArray(16) { Color.rgb(it * 10, 0, 0) }
         val source = bitmap(4, 4, colors)
 
         val result = cropBitmap(source, Rect(1f, 1f, 3f, 3f))

@@ -79,7 +79,10 @@ class BitmapToolDialogsTest {
 
         composeRule.onNodeWithTag(CropOverlayTestTag).performTouchInput {
             down(bottomRight - Offset(1f, 1f))
-            moveBy(Offset(-40f, -40f))
+            moveBy(Offset(-10f, -10f))
+            advanceEventTime(20)
+            moveBy(Offset(-30f, -30f))
+            advanceEventTime(20)
             up()
         }
 
