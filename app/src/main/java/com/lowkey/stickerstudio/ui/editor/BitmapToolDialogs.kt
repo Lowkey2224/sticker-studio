@@ -160,7 +160,7 @@ fun CutoutToolDialog(
                 TextButton(
                     onClick = {
                         if (history.isNotEmpty()) {
-                            currentBitmap = history.removeLast()
+                            currentBitmap = history.removeAt(history.lastIndex)
                         }
                     },
                     enabled = history.isNotEmpty(),
