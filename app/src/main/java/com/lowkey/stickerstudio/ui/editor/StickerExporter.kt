@@ -1,6 +1,7 @@
 package com.lowkey.stickerstudio.ui.editor
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -111,6 +112,12 @@ internal suspend fun saveWebpExport(
     onAddToPack: suspend (String, String, Uri) -> Unit
 ) {
     withContext(Dispatchers.IO) {
+        if (packId != null && uri.scheme == "content") {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
         writeWebpToUri(context, uri, data)
     }
     if (packId != null) {

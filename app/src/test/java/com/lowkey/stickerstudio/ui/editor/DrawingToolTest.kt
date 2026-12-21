@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -87,10 +88,11 @@ class DrawingToolTest {
         assertEquals(512, (layer.image as ImageSpec).bitmap.width)
     }
 
-    private fun androidx.compose.ui.test.ComposeTestRule.drawStroke() {
+    private fun ComposeTestRule.drawStroke() {
         onNodeWithTag(DrawingCanvasTestTag).performTouchInput {
             down(Offset(20f, 20f))
             moveBy(Offset(60f, 40f))
+            advanceEventTime(20)
             up()
         }
     }
