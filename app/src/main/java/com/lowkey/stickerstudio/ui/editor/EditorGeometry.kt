@@ -2,6 +2,7 @@ package com.lowkey.stickerstudio.ui.editor
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -66,3 +67,50 @@ internal fun Offset.rotateAroundOrigin(degrees: Float): Offset {
         y = x * sine + y * cosine
     )
 }
+
+internal data class GestureTransformation(
+    val pan: Offset,
+    val zoom: Float,
+    val rotation: Float
+)
+
+internal fun calculateGestureTransformation(
+    previous: Map<Long, Offset>,
+    current: Map<Long, Offset>
+): GestureTransformation? {
+    if (previous.size != current.size || current.isEmpty()) return null
+    val commonIds = current.keys.filter { previous.containsKey(it) }
+    if (commonIds.size != current.size) return null
+
+    val pan = mapCentroid(current) - mapCentroid(previous)
+    if (current.size == 1) {
+        return GestureTransformation(pan = pan, zoom = 1f, rotation = 0f)
+    }
+
+    val firstId = commonIds[0]
+    val secondId = commonIds[1]
+    val previousVector = previous.getValue(secondId) - previous.getValue(firstId)
+    val currentVector = current.getValue(secondId) - current.getValue(firstId)
+    val previousDistance = previousVector.getDistance()
+    val currentDistance = currentVector.getDistance()
+    if (previousDistance == 0f || currentDistance == 0f) return null
+
+    val previousAngle = Math.toDegrees(
+        atan2(previousVector.y.toDouble(), previousVector.x.toDouble())
+    ).toFloat()
+    val currentAngle = Math.toDegrees(
+        atan2(currentVector.y.toDouble(), currentVector.x.toDouble())
+    ).toFloat()
+    return GestureTransformation(
+        pan = pan,
+        zoom = currentDistance / previousDistance,
+        rotation = normalizeAngle(currentAngle - previousAngle)
+    )
+}
+
+internal fun normalizeAngle(degrees: Float): Float =
+    ((degrees + 180f) % 360f + 360f) % 360f - 180f
+
+private fun mapCentroid(positions: Map<Long, Offset>): Offset =
+    positions.values.fold(Offset.Zero) { sum, position -> sum + position } /
+        positions.size.toFloat()

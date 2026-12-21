@@ -84,6 +84,45 @@ class EditorGeometryTest {
         )
     }
 
+
+    @Test
+    fun transformationCalculatesOnePointerPan() {
+        val result = calculateGestureTransformation(
+            previous = mapOf(1L to Offset(5f, 5f)),
+            current = mapOf(1L to Offset(15f, 20f))
+        )
+
+        assertEquals(Offset(10f, 15f), result?.pan)
+        assertEquals(1f, result?.zoom ?: 0f, 0f)
+        assertEquals(0f, result?.rotation ?: 1f, 0f)
+    }
+
+    @Test
+    fun transformationCalculatesPinchZoomAndRotation() {
+        val result = calculateGestureTransformation(
+            previous = mapOf(1L to Offset(5f, 5f), 2L to Offset(15f, 5f)),
+            current = mapOf(1L to Offset(5f, 5f), 2L to Offset(5f, 25f))
+        )
+
+        assertEquals(2f, result?.zoom ?: 0f, 0.001f)
+        assertEquals(90f, result?.rotation ?: 0f, 0.001f)
+    }
+
+    @Test
+    fun transformationWaitsForStablePointerSet() {
+        assertNull(
+            calculateGestureTransformation(
+                previous = mapOf(1L to Offset(5f, 5f)),
+                current = mapOf(
+                    1L to Offset(5f, 5f),
+                    2L to Offset(15f, 5f)
+                )
+            )
+        )
+        assertEquals(-180f, normalizeAngle(180f), 0f)
+        assertEquals(0f, normalizeAngle(360f), 0f)
+    }
+
     private fun textLayer(id: String) = StickerLayer(
         id = id,
         image = TextSpec(text = id)
