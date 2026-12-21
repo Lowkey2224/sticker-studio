@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.lowkey.stickerstudio.ui.packs
 
 import com.lowkey.stickerstudio.data.Pack
