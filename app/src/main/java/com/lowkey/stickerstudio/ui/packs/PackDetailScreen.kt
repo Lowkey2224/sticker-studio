@@ -52,7 +52,8 @@ fun PackDetailScreen(
     viewModel: PacksViewModel,
     packId: String,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onExportComplete: (PackExportResult) -> Unit = {}
 ) {
     val pack by viewModel.getPack(packId).collectAsState(initial = null)
     val stickers by viewModel.getStickers(packId).collectAsState(initial = emptyList())
@@ -71,7 +72,8 @@ fun PackDetailScreen(
         },
         onMove = { sticker, direction ->
             scope.launch { viewModel.moveSticker(sticker, direction) }
-        }
+        },
+        onExportComplete = onExportComplete
     )
 }
 
@@ -83,7 +85,8 @@ fun PackDetailScreen(
     modifier: Modifier = Modifier,
     onEmojiChange: (Sticker, String) -> Unit = { _, _ -> },
     onDelete: (Sticker) -> Unit = {},
-    onMove: (Sticker, Int) -> Unit = { _, _ -> }
+    onMove: (Sticker, Int) -> Unit = { _, _ -> },
+    onExportComplete: (PackExportResult) -> Unit = {}
 ) {
     var previewSticker by remember { mutableStateOf<Sticker?>(null) }
     var actionSticker by remember { mutableStateOf<Sticker?>(null) }
@@ -139,6 +142,16 @@ fun PackDetailScreen(
                     )
                 }
             }
+        }
+        pack?.let {
+            PackExportButtons(
+                pack = it,
+                stickers = stickers,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                onExportComplete = onExportComplete
+            )
         }
     }
 

@@ -41,6 +41,7 @@ class PackDetailScreenTest {
         }
 
         composeRule.onAllNodesWithTag(PackGridTestTag).assertCountEquals(1)
+        composeRule.onAllNodesWithTag(ExportInstructionsTestTag).assertCountEquals(1)
         composeRule.onNodeWithTag(stickerTileTestTag("s1"))
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onAllNodesWithContentDescription("Vollbild s1").assertCountEquals(1)
