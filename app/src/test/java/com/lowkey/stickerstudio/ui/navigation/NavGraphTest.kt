@@ -1,5 +1,6 @@
 package com.lowkey.stickerstudio.ui.navigation
 
+import android.net.Uri
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +36,27 @@ class NavGraphTest {
 
         composeRule.onNodeWithText("Start").performClick()
         composeRule.onAllNodesWithText("Sticker Studio").assertCountEquals(1)
+    }
+
+    @Test
+    fun recentStickerOpensEditorPlaceholder() {
+        composeRule.setContent {
+            StickerStudioTheme {
+                StickerStudioApp()
+            }
+        }
+
+        composeRule.onNodeWithText("Katze").performClick()
+
+        composeRule.onAllNodesWithText("Sticker: mock-cat").assertCountEquals(1)
+    }
+
+    @Test
+    fun pickedImageRouteMapsUriAndIgnoresCancellation() {
+        val uri = Uri.parse("content://image/1")
+
+        assertEquals(editorRoute("content://image/1"), pickedImageRoute(uri))
+        assertNull(pickedImageRoute(null))
     }
 
     @Test

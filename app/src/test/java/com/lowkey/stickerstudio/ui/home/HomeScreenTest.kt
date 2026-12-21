@@ -63,6 +63,26 @@ class HomeScreenTest {
     }
 
     @Test
+    fun recentStickerClickInvokesCallback() {
+        var clickedId: String? = null
+        composeRule.setContent {
+            StickerStudioTheme {
+                HomeScreen(
+                    recentStickers = listOf(
+                        RecentSticker("mock-cat", "Katze", "🐱")
+                    ),
+                    onRecentStickerClick = { clickedId = it }
+                )
+            }
+        }
+
+        composeRule.onAllNodesWithText("Zuletzt bearbeitet").assertCountEquals(1)
+        composeRule.onNodeWithText("Katze").performClick()
+
+        assertEquals("mock-cat", clickedId)
+    }
+
+    @Test
     fun stickerSpecTextIncludesFormatsSizeAndDuration() {
         assertEquals(
             "Statisch: PNG / WEBP · 512 px · max. 512 KB",

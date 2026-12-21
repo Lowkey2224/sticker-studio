@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lowkey.stickerstudio.data.StickerSpec
@@ -40,7 +44,9 @@ private val HeroGradientEnd = Color(0xFF2B5278)
 fun HomeScreen(
     modifier: Modifier = Modifier,
     onCreateSticker: () -> Unit = {},
-    onNewPack: () -> Unit = {}
+    onNewPack: () -> Unit = {},
+    recentStickers: List<RecentSticker> = emptyList(),
+    onRecentStickerClick: (String) -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -127,6 +133,40 @@ fun HomeScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+        }
+
+        if (recentStickers.isNotEmpty()) {
+            Text(
+                text = "Zuletzt bearbeitet",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(items = recentStickers, key = { sticker -> sticker.id }) { sticker ->
+                    Card(
+                        onClick = { onRecentStickerClick(sticker.id) },
+                        modifier = Modifier.width(112.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(text = sticker.emoji, fontSize = 32.sp)
+                            Text(
+                                text = sticker.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
 
