@@ -51,7 +51,7 @@ class NavGraphTest {
             }
         }
 
-        composeRule.onNodeWithText("Zuletzt bearbeitet").performScrollTo()
+        composeRule.onNodeWithText("Telegram-Formate").performScrollTo()
         composeRule.onNodeWithText("Katze").performClick()
         composeRule.waitForIdle()
 
