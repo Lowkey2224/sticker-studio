@@ -1,6 +1,7 @@
 package com.lowkey.stickerstudio.ui.editor
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -13,6 +14,8 @@ import com.lowkey.stickerstudio.data.StickerSpecs
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal data class WebpExportResult(
     val data: ByteArray,
@@ -98,6 +101,28 @@ internal fun writeWebpToUri(context: Context, uri: Uri, data: ByteArray) {
     val output = context.contentResolver.openOutputStream(uri)
         ?: throw IOException("Cannot open export destination")
     output.use { it.write(data) }
+}
+
+internal suspend fun saveWebpExport(
+    context: Context,
+    uri: Uri,
+    data: ByteArray,
+    packId: String?,
+    emoji: String,
+    onAddToPack: suspend (String, String, Uri) -> Unit
+) {
+    withContext(Dispatchers.IO) {
+        if (packId != null && uri.scheme == "content") {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        writeWebpToUri(context, uri, data)
+    }
+    if (packId != null) {
+        onAddToPack(packId, emoji.trim(), uri)
+    }
 }
 
 internal fun formatFileSize(bytes: Int): String =

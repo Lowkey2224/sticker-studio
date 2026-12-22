@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 
 enum class TelegramErrorKind {
     MISSING_TOKEN,
+    MISSING_OWNER_ID,
     EMPTY_PACK,
     INVALID_STICKER,
     PACK_LIMIT,
@@ -49,6 +50,7 @@ interface TelegramPublishing {
         pack: Pack,
         stickers: List<Sticker>,
         token: String,
+        ownerUserId: Long,
         onProgress: (TelegramPublishProgress) -> Unit = {}
     ): TelegramPublishResult
 }
@@ -65,12 +67,19 @@ class TelegramPackPublisher(
         pack: Pack,
         stickers: List<Sticker>,
         token: String,
+        ownerUserId: Long,
         onProgress: (TelegramPublishProgress) -> Unit
     ): TelegramPublishResult {
         if (token.isBlank()) {
             throw TelegramPublishException(
                 TelegramErrorKind.MISSING_TOKEN,
                 "Bot-Token fehlt"
+            )
+        }
+        if (ownerUserId <= 0L) {
+            throw TelegramPublishException(
+                TelegramErrorKind.MISSING_OWNER_ID,
+                "Telegram-Nutzer-ID fehlt"
             )
         }
         if (stickers.isEmpty()) {
@@ -105,10 +114,10 @@ class TelegramPackPublisher(
         }
         val title = pack.name.trim().take(MaxTitleLength)
 
-        api.createNewStickerSet(token, bot.id, setName, title, uploads.first())
+        api.createNewStickerSet(token, ownerUserId, setName, title, uploads.first())
         onProgress(TelegramPublishProgress(1, uploads.size))
         uploads.drop(1).forEachIndexed { index, sticker ->
-            api.addStickerToSet(token, bot.id, setName, sticker)
+            api.addStickerToSet(token, ownerUserId, setName, sticker)
             onProgress(TelegramPublishProgress(index + 2, uploads.size))
         }
         return TelegramPublishResult(setName, telegramStickerLink(setName))
@@ -239,6 +248,8 @@ internal fun telegramStickerLink(setName: String): String =
 fun TelegramPublishException.userMessage(): String = when (kind) {
     TelegramErrorKind.MISSING_TOKEN ->
         "Bitte hinterlege zuerst ein Bot-Token in den Einstellungen."
+    TelegramErrorKind.MISSING_OWNER_ID ->
+        "Bitte hinterlege zuerst deine numerische Telegram-Nutzer-ID in den Einstellungen."
     TelegramErrorKind.EMPTY_PACK -> "Füge dem Paket zuerst Sticker hinzu."
     TelegramErrorKind.INVALID_STICKER, TelegramErrorKind.INVALID_REQUEST -> detail
     TelegramErrorKind.PACK_LIMIT -> "Telegram-Limit erreicht: $detail"

@@ -115,6 +115,14 @@ class HttpTelegramBotApiTest {
         )
         assertError(
             TelegramHttpResponse(
+                400,
+                "{\"ok\":false,\"error_code\":400," +
+                    "\"description\":\"Bad Request: USER_IS_BOT\"}"
+            ),
+            TelegramErrorKind.MISSING_OWNER_ID
+        )
+        assertError(
+            TelegramHttpResponse(
                 401,
                 "{\"ok\":false,\"error_code\":401,\"description\":\"Unauthorized\"}"
             ),

@@ -166,6 +166,7 @@ class HttpTelegramBotApi(
             ?.takeIf { it > 0 }
         val kind = when {
             code == 429 -> TelegramErrorKind.RATE_LIMITED
+            normalized.contains("user_is_bot") -> TelegramErrorKind.MISSING_OWNER_ID
             normalized.contains("name") &&
                 (normalized.contains("occup") || normalized.contains("already")) ->
                 TelegramErrorKind.NAME_COLLISION

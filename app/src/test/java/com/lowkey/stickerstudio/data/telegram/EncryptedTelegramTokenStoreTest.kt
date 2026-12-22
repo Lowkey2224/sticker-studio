@@ -14,6 +14,21 @@ class EncryptedTelegramTokenStoreTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
+    fun ownerUserIdRoundTripAndClearAreIndependentFromToken() {
+        val store = EncryptedTelegramTokenStore(context)
+        store.clearOwnerUserId()
+        assertNull(store.readOwnerUserId())
+
+        store.saveOwnerUserId(123456789L)
+        assertEquals(123456789L, store.readOwnerUserId())
+
+        store.clearToken()
+        assertEquals(123456789L, store.readOwnerUserId())
+        store.clearOwnerUserId()
+        assertNull(store.readOwnerUserId())
+    }
+
+    @Test
     fun tokenRoundTripAndClearUseEncryptedStore() {
         val store = EncryptedTelegramTokenStore(context)
         store.clearToken()

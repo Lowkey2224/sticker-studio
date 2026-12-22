@@ -50,7 +50,8 @@ private val TextColorOptions = listOf(
 @Composable
 fun EditorTools(
     viewModel: EditorViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLayerChips: Boolean = true
 ) {
     val state by viewModel.state.collectAsState()
     EditorTools(
@@ -59,7 +60,8 @@ fun EditorTools(
         onSelectLayer = { viewModel.selectLayer(it) },
         onAddText = { viewModel.addTextLayer(it) },
         onAddEmoji = { viewModel.addEmojiLayer(it) },
-        modifier = modifier
+        modifier = modifier,
+        showLayerChips = showLayerChips
     )
 }
 
@@ -70,7 +72,8 @@ fun EditorTools(
     onSelectLayer: (String) -> Unit,
     onAddText: (TextSpec) -> Unit,
     onAddEmoji: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLayerChips: Boolean = true
 ) {
     var showTextDialog by remember { mutableStateOf(false) }
     var showEmojiPicker by remember { mutableStateOf(false) }
@@ -79,12 +82,14 @@ fun EditorTools(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        EditorLayerChips(
-            layers = layers,
-            selectedId = selectedId,
-            onSelectLayer = onSelectLayer,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (showLayerChips) {
+            EditorLayerChips(
+                layers = layers,
+                selectedId = selectedId,
+                onSelectLayer = onSelectLayer,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { showTextDialog = true },

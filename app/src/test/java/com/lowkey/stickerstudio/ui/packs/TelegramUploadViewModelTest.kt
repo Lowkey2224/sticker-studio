@@ -40,16 +40,19 @@ class TelegramUploadViewModelTest {
     private class FakePublisher : TelegramPublishing {
         var calls = 0
         var receivedToken: String? = null
+        var receivedOwnerUserId: Long? = null
         var error: Exception? = null
 
         override suspend fun publish(
             pack: Pack,
             stickers: List<Sticker>,
             token: String,
+            ownerUserId: Long,
             onProgress: (TelegramPublishProgress) -> Unit
         ): TelegramPublishResult {
             calls++
             receivedToken = token
+            receivedOwnerUserId = ownerUserId
             onProgress(TelegramPublishProgress(1, stickers.size))
             error?.let { throw it }
             onProgress(TelegramPublishProgress(stickers.size, stickers.size))
@@ -60,13 +63,23 @@ class TelegramUploadViewModelTest {
         }
     }
 
-    private class FakeTokenStore(var token: String?) : TelegramTokenStore {
+    private class FakeTokenStore(
+        var token: String?,
+        var ownerUserId: Long? = 123456789L
+    ) : TelegramTokenStore {
         override fun readToken(): String? = token
         override fun saveToken(token: String) {
             this.token = token
         }
         override fun clearToken() {
             token = null
+        }
+        override fun readOwnerUserId(): Long? = ownerUserId
+        override fun saveOwnerUserId(userId: Long) {
+            ownerUserId = userId
+        }
+        override fun clearOwnerUserId() {
+            ownerUserId = null
         }
     }
 
@@ -79,6 +92,7 @@ class TelegramUploadViewModelTest {
 
         assertEquals(1, publisher.calls)
         assertEquals("token", publisher.receivedToken)
+        assertEquals(123456789L, publisher.receivedOwnerUserId)
         assertEquals(
             TelegramUploadUiState(
                 completed = 2,
@@ -102,6 +116,22 @@ class TelegramUploadViewModelTest {
         assertEquals(0, publisher.calls)
         assertFalse(viewModel.state.value.inProgress)
         assertTrue(viewModel.state.value.error!!.contains("Einstellungen"))
+        assertNull(viewModel.state.value.link)
+    }
+
+    @Test
+    fun missingOwnerIdShowsSettingsErrorWithoutCallingPublisher() = runTest(dispatcher) {
+        val publisher = FakePublisher()
+        val viewModel = TelegramUploadViewModel(
+            publisher,
+            FakeTokenStore("token", ownerUserId = null)
+        )
+
+        viewModel.publish(pack(), stickers())
+
+        assertEquals(0, publisher.calls)
+        assertFalse(viewModel.state.value.inProgress)
+        assertTrue(viewModel.state.value.error!!.contains("Nutzer-ID"))
         assertNull(viewModel.state.value.link)
     }
 

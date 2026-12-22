@@ -47,10 +47,18 @@ class TelegramUploadViewModel(
                         "Bot-Token fehlt"
                     )
                 }
+                val ownerUserId = tokenStore.readOwnerUserId()
+                if (ownerUserId == null || ownerUserId <= 0L) {
+                    throw TelegramPublishException(
+                        TelegramErrorKind.MISSING_OWNER_ID,
+                        "Telegram-Nutzer-ID fehlt"
+                    )
+                }
                 val result = publisher.publish(
                     pack = pack,
                     stickers = stickers,
                     token = token,
+                    ownerUserId = ownerUserId,
                     onProgress = { progress -> onProgress(progress) }
                 )
                 _state.value = TelegramUploadUiState(

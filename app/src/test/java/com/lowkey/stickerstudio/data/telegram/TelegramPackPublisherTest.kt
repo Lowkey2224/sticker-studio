@@ -13,10 +13,13 @@ import org.junit.Test
 
 class TelegramPackPublisherTest {
 
+    private val ownerUserId = 123456789L
+
     private class FakeApi : TelegramBotApi {
         val calls = mutableListOf<String>()
         val created = mutableListOf<CreatedSet>()
         val added = mutableListOf<TelegramStickerUpload>()
+        val addedUserIds = mutableListOf<Long>()
         var bot = TelegramUser(42L, "test_bot")
         var createError: TelegramPublishException? = null
         var addError: TelegramPublishException? = null
@@ -47,6 +50,7 @@ class TelegramPackPublisherTest {
             calls += "add"
             addError?.let { throw it }
             added += sticker
+            addedUserIds += userId
         }
     }
 
@@ -77,7 +81,7 @@ class TelegramPackPublisherTest {
         loader.uploads[second.id] = upload("🎉")
         val progress = mutableListOf<TelegramPublishProgress>()
 
-        val result = TelegramPackPublisher(api, loader).publish(
+        val result = TelegramPackPublisher(api, loader).publishForTest(
             pack = pack("Meine Reisen"),
             stickers = listOf(second, first),
             token = "token",
@@ -90,7 +94,8 @@ class TelegramPackPublisherTest {
             "https://t.me/addstickers/Meine_Reisen_by_test_bot",
             result.link
         )
-        assertEquals(42L, api.created.single().userId)
+        assertEquals(ownerUserId, api.created.single().userId)
+        assertEquals(listOf(ownerUserId), api.addedUserIds)
         assertEquals("Meine Reisen", api.created.single().title)
         assertEquals("😀", api.created.single().sticker.emoji)
         assertEquals(listOf("🎉"), api.added.map { it.emoji })
@@ -107,20 +112,20 @@ class TelegramPackPublisherTest {
         val publisher = TelegramPackPublisher(api, loader)
 
         expectError(TelegramErrorKind.MISSING_TOKEN) {
-            publisher.publish(pack(), listOf(sticker("s1")), " ")
+            publisher.publishForTest(pack(), listOf(sticker("s1")), " ")
         }
         expectError(TelegramErrorKind.EMPTY_PACK) {
-            publisher.publish(pack(), emptyList(), "token")
+            publisher.publishForTest(pack(), emptyList(), "token")
         }
         expectError(TelegramErrorKind.PACK_LIMIT) {
-            publisher.publish(
+            publisher.publishForTest(
                 pack(),
                 List(StickerSpecs.STATIC_PACK_MAX_STICKERS + 1) { sticker("s$it") },
                 "token"
             )
         }
         expectError(TelegramErrorKind.INVALID_REQUEST) {
-            publisher.publish(pack(" "), listOf(sticker("s1")), "token")
+            publisher.publishForTest(pack(" "), listOf(sticker("s1")), "token")
         }
         assertTrue(api.calls.isEmpty())
         assertTrue(loader.uploads.isEmpty())
@@ -142,7 +147,7 @@ class TelegramPackPublisherTest {
             val sticker = sticker("s$index")
             loader.uploads[sticker.id] = invalid
             expectError(TelegramErrorKind.INVALID_STICKER) {
-                TelegramPackPublisher(api, loader).publish(
+                TelegramPackPublisher(api, loader).publishForTest(
                     pack(),
                     listOf(sticker),
                     "token"
@@ -156,7 +161,7 @@ class TelegramPackPublisherTest {
         val noEmoji = sticker("emoji", emoji = " ")
         loader.uploads[noEmoji.id] = upload()
         expectError(TelegramErrorKind.INVALID_STICKER) {
-            TelegramPackPublisher(api, loader).publish(pack(), listOf(noEmoji), "token")
+            TelegramPackPublisher(api, loader).publishForTest(pack(), listOf(noEmoji), "token")
         }
     }
 
@@ -167,7 +172,7 @@ class TelegramPackPublisherTest {
         loader.failures[sticker.id] = IOException("broken")
         val api = FakeApi()
         expectError(TelegramErrorKind.INVALID_STICKER) {
-            TelegramPackPublisher(api, loader).publish(pack(), listOf(sticker), "token")
+            TelegramPackPublisher(api, loader).publishForTest(pack(), listOf(sticker), "token")
         }
 
         val failingApi = FakeApi()
@@ -180,7 +185,7 @@ class TelegramPackPublisherTest {
             17
         )
         val error = expectError(TelegramErrorKind.RATE_LIMITED) {
-            TelegramPackPublisher(failingApi, validLoader).publish(
+            TelegramPackPublisher(failingApi, validLoader).publishForTest(
                 pack(),
                 listOf(sticker("s1", order = 0), sticker("s2", order = 1)),
                 "token"
@@ -195,7 +200,7 @@ class TelegramPackPublisherTest {
         val loader = FakeLoader()
         val sticker = sticker("s1")
         loader.uploads[sticker.id] = upload()
-        TelegramPackPublisher(api, loader).publish(
+        TelegramPackPublisher(api, loader).publishForTest(
             pack("x".repeat(80)),
             listOf(sticker),
             "token"
@@ -206,7 +211,7 @@ class TelegramPackPublisherTest {
         val validLoader = FakeLoader()
         validLoader.uploads[sticker.id] = upload()
         expectError(TelegramErrorKind.INVALID_REQUEST) {
-            TelegramPackPublisher(invalidApi, validLoader).publish(
+            TelegramPackPublisher(invalidApi, validLoader).publishForTest(
                 pack(),
                 listOf(sticker),
                 "token"
@@ -250,6 +255,30 @@ class TelegramPackPublisherTest {
             ).userMessage().contains("9")
         )
     }
+
+    @Test
+    fun publishRejectsMissingOwnerIdBeforeLoading() = runTest {
+        val api = FakeApi()
+        val publisher = TelegramPackPublisher(api, FakeLoader())
+
+        expectError(TelegramErrorKind.MISSING_OWNER_ID) {
+            publisher.publish(pack(), listOf(sticker("s1")), "token", 0L)
+        }
+        assertTrue(api.calls.isEmpty())
+    }
+
+    private suspend fun TelegramPackPublisher.publishForTest(
+        pack: Pack,
+        stickers: List<Sticker>,
+        token: String,
+        onProgress: (TelegramPublishProgress) -> Unit = {}
+    ): TelegramPublishResult = publish(
+        pack = pack,
+        stickers = stickers,
+        token = token,
+        ownerUserId = ownerUserId,
+        onProgress = onProgress
+    )
 
     private suspend fun expectError(
         kind: TelegramErrorKind,

@@ -1,0 +1,194 @@
+name: Telegram live manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_set:
+        description: Keep the public sticker set after successful verification
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-live-manual
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_USER_ID: ${{ secrets.TELEGRAM_USER_ID }}
+      KEEP_SET: ${{ inputs.keep_set }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - run: python -m pip install --disable-pip-version-check "requests>=2.31,<3" "Pillow>=10,<13"
+
+      - id: live
+        name: Create and verify sticker set
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import tempfile
+          import time
+
+          import requests
+          from PIL import Image
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          if not token:
+              raise RuntimeError("TELEGRAM_BOT_TOKEN is not configured")
+
+          try:
+              owner_user_id = int(os.environ.get("TELEGRAM_USER_ID", "0"))
+          except ValueError:
+              raise RuntimeError("TELEGRAM_USER_ID must be numeric") from None
+          if owner_user_id <= 0:
+              raise RuntimeError("TELEGRAM_USER_ID must be positive")
+
+          keep_set = os.environ.get("KEEP_SET", "false") == "true"
+
+          def post(method, fields=None, image=None):
+              handle = None
+              files = None
+              if image:
+                  handle = open(image, "rb")
+                  files = {
+                      "sticker": ("sticker.webp", handle, "image/webp")
+                  }
+
+              try:
+                  try:
+                      response = requests.post(
+                          f"https://api.telegram.org/bot{token}/{method}",
+                          data=fields or {},
+                          files=files,
+                          timeout=60,
+                      )
+                  except requests.RequestException:
+                      raise RuntimeError(f"{method}: network error") from None
+              finally:
+                  if handle:
+                      handle.close()
+
+              try:
+                  payload = response.json()
+              except ValueError:
+                  raise RuntimeError(f"{method}: invalid Telegram response") from None
+
+              if not payload.get("ok"):
+                  description = payload.get("description", "Telegram error")
+                  raise RuntimeError(f"{method}: {description}")
+
+              return payload["result"]
+
+          created = False
+          verified = False
+          with tempfile.TemporaryDirectory() as directory:
+              images = []
+              for filename, color in [
+                  ("one.webp", (77, 158, 232, 255)),
+                  ("two.webp", (43, 82, 120, 255)),
+              ]:
+                  path = os.path.join(directory, filename)
+                  Image.new("RGBA", (512, 512), color).save(
+                      path, "WEBP", quality=80, method=6
+                  )
+                  if os.path.getsize(path) > 512 * 1024:
+                      raise RuntimeError("Generated sticker exceeds 512 KB")
+                  images.append(path)
+
+              try:
+                  me = post("getMe")
+                  suffix = f"_by_{me['username']}"
+                  base = f"sticker_studio_manual_{int(time.time())}"
+                  name = base[: 64 - len(suffix)] + suffix
+                  title = f"Sticker Studio Manual {int(time.time())}"[:64]
+
+                  first = json.dumps(
+                      [{
+                          "sticker": "attach://sticker",
+                          "format": "static",
+                          "emoji_list": ["😀"],
+                      }],
+                      ensure_ascii=False,
+                  )
+                  post(
+                      "createNewStickerSet",
+                      {
+                          "user_id": str(owner_user_id),
+                          "name": name,
+                          "title": title,
+                          "sticker_format": "static",
+                          "stickers": first,
+                      },
+                      images[0],
+                  )
+                  created = True
+
+                  second = json.dumps(
+                      {
+                          "sticker": "attach://sticker",
+                          "format": "static",
+                          "emoji_list": ["🎉"],
+                      },
+                      ensure_ascii=False,
+                  )
+                  post(
+                      "addStickerToSet",
+                      {
+                          "user_id": str(owner_user_id),
+                          "name": name,
+                          "sticker": second,
+                      },
+                      images[1],
+                  )
+
+                  sticker_set = post("getStickerSet", {"name": name})
+                  assert sticker_set["title"] == title
+                  assert len(sticker_set["stickers"]) == 2
+
+                  link = f"https://t.me/addstickers/{name}"
+                  for attempt in range(4):
+                      try:
+                          public = requests.get(link, timeout=30)
+                          status = public.status_code
+                          public.close()
+                          if status == 200:
+                              break
+                      except requests.RequestException:
+                          pass
+                      if attempt < 3:
+                          time.sleep(5)
+                  else:
+                      raise RuntimeError("Public sticker-set link was not reachable")
+
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                      output.write(f"name={name}\n")
+                      output.write(f"link={link}\n")
+
+                  verified = True
+                  print("Verified two stickers and the public Telegram link.")
+              finally:
+                  if created and (not keep_set or not verified):
+                      post("deleteStickerSet", {"name": name})
+                      print("Sticker set deleted during cleanup.")
+          PY
+
+      - name: Report result
+        run: |
+          echo "Sticker set: ${{ steps.live.outputs.name }}"
+          echo "Link: ${{ steps.live.outputs.link }}"
+          if [ "${{ inputs.keep_set }}" = "false" ]; then
+            echo "The link was verified, then the sticker set was deleted."
+          else
+            echo "The verified public sticker set was kept."
+          fi

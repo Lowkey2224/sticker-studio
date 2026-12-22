@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.lowkey.stickerstudio.ui.theme.StickerStudioTheme
 import org.junit.Assert.assertEquals
@@ -39,6 +40,34 @@ class SettingsScreenTest {
 
         assertEquals("secret", saved)
         composeRule.onNodeWithTag(BotTokenInputTestTag).assertTextEquals("")
+    }
+
+    @Test
+    fun ownerIdUsesCallbackAndCanBeCleared() {
+        var saved: String? = null
+        var cleared = false
+        composeRule.setContent {
+            StickerStudioTheme {
+                SettingsScreen(
+                    state = SettingsUiState(ownerUserIdConfigured = true),
+                    onSaveOwnerUserId = {
+                        saved = it
+                        true
+                    },
+                    onClearOwnerUserId = { cleared = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag(OwnerUserIdInputTestTag)
+            .performScrollTo()
+            .performTextInput("123456789")
+        composeRule.onNodeWithTag(SaveOwnerUserIdTestTag).performScrollTo().performClick()
+        assertEquals("123456789", saved)
+        composeRule.onNodeWithTag(OwnerUserIdInputTestTag).assertTextEquals("")
+        composeRule.onNodeWithTag(OwnerUserIdConfiguredTestTag).assertExists()
+        composeRule.onNodeWithTag(ClearOwnerUserIdTestTag).performScrollTo().performClick()
+        assertTrue(cleared)
     }
 
     @Test

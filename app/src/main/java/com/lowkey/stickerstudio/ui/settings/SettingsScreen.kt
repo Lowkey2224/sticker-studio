@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
@@ -33,6 +35,8 @@ fun SettingsScreen(
         state = state,
         onSaveToken = viewModel::saveToken,
         onClearToken = viewModel::clearToken,
+        onSaveOwnerUserId = viewModel::saveOwnerUserId,
+        onClearOwnerUserId = viewModel::clearOwnerUserId,
         modifier = modifier
     )
 }
@@ -42,9 +46,12 @@ fun SettingsScreen(
     state: SettingsUiState,
     modifier: Modifier = Modifier,
     onSaveToken: (String) -> Boolean = { false },
-    onClearToken: () -> Unit = {}
+    onClearToken: () -> Unit = {},
+    onSaveOwnerUserId: (String) -> Boolean = { false },
+    onClearOwnerUserId: () -> Unit = {}
 ) {
     var token by remember { mutableStateOf("") }
+    var ownerUserId by remember { mutableStateOf("") }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -97,6 +104,45 @@ fun SettingsScreen(
                 Text("Token entfernen")
             }
         }
+        Text(
+            text = "Gib deine numerische Telegram-Nutzer-ID als Besitzer der Stickerpakete ein. " +
+                "Das ist nicht die Bot-ID."
+        )
+        OutlinedTextField(
+            value = ownerUserId,
+            onValueChange = { value ->
+                ownerUserId = value.filter { it in '0'..'9' }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(OwnerUserIdInputTestTag),
+            label = { Text("Telegram-Nutzer-ID") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+        Button(
+            onClick = {
+                if (onSaveOwnerUserId(ownerUserId)) {
+                    ownerUserId = ""
+                }
+            },
+            enabled = ownerUserId.isNotBlank(),
+            modifier = Modifier.testTag(SaveOwnerUserIdTestTag)
+        ) {
+            Text("Nutzer-ID speichern")
+        }
+        if (state.ownerUserIdConfigured) {
+            Text(
+                text = "Eine Telegram-Nutzer-ID ist konfiguriert.",
+                modifier = Modifier.testTag(OwnerUserIdConfiguredTestTag)
+            )
+            OutlinedButton(
+                onClick = onClearOwnerUserId,
+                modifier = Modifier.testTag(ClearOwnerUserIdTestTag)
+            ) {
+                Text("Nutzer-ID entfernen")
+            }
+        }
         state.message?.let { message ->
             Text(
                 text = message,
@@ -115,4 +161,8 @@ internal const val BotTokenInputTestTag = "botTokenInput"
 internal const val SaveBotTokenTestTag = "saveBotToken"
 internal const val ClearBotTokenTestTag = "clearBotToken"
 internal const val TokenConfiguredTestTag = "tokenConfigured"
+internal const val OwnerUserIdInputTestTag = "ownerUserIdInput"
+internal const val SaveOwnerUserIdTestTag = "saveOwnerUserId"
+internal const val ClearOwnerUserIdTestTag = "clearOwnerUserId"
+internal const val OwnerUserIdConfiguredTestTag = "ownerUserIdConfigured"
 internal const val SettingsMessageTestTag = "settingsMessage"

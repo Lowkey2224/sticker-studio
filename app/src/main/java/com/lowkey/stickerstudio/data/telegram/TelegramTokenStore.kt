@@ -8,6 +8,9 @@ interface TelegramTokenStore {
     fun readToken(): String?
     fun saveToken(token: String)
     fun clearToken()
+    fun readOwnerUserId(): Long?
+    fun saveOwnerUserId(userId: Long)
+    fun clearOwnerUserId()
 }
 
 class EncryptedTelegramTokenStore(context: Context) : TelegramTokenStore {
@@ -38,8 +41,21 @@ class EncryptedTelegramTokenStore(context: Context) : TelegramTokenStore {
         preferences.edit().remove(TokenKey).apply()
     }
 
+    override fun readOwnerUserId(): Long? =
+        preferences.getLong(OwnerUserIdKey, 0L).takeIf { it > 0L }
+
+    override fun saveOwnerUserId(userId: Long) {
+        require(userId > 0L) { "User ID must be positive" }
+        preferences.edit().putLong(OwnerUserIdKey, userId).apply()
+    }
+
+    override fun clearOwnerUserId() {
+        preferences.edit().remove(OwnerUserIdKey).apply()
+    }
+
     private companion object {
         const val PreferencesName = "telegram_credentials"
         const val TokenKey = "bot_token"
+        const val OwnerUserIdKey = "owner_user_id"
     }
 }

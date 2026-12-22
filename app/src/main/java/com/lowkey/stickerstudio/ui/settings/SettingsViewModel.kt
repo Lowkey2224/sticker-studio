@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class SettingsUiState(
     val tokenConfigured: Boolean = false,
+    val ownerUserIdConfigured: Boolean = false,
     val message: String? = null,
     val isError: Boolean = false
 )
@@ -17,7 +18,10 @@ class SettingsViewModel(
     private val tokenStore: TelegramTokenStore
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
-        SettingsUiState(tokenConfigured = tokenStore.readToken() != null)
+        SettingsUiState(
+            tokenConfigured = tokenStore.readToken() != null,
+            ownerUserIdConfigured = tokenStore.readOwnerUserId() != null
+        )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -32,9 +36,10 @@ class SettingsViewModel(
         }
         return try {
             tokenStore.saveToken(trimmed)
-            _uiState.value = SettingsUiState(
+            _uiState.value = _uiState.value.copy(
                 tokenConfigured = true,
-                message = "Bot-Token verschlüsselt gespeichert."
+                message = "Bot-Token verschlüsselt gespeichert.",
+                isError = false
             )
             true
         } catch (_: Exception) {
@@ -49,10 +54,56 @@ class SettingsViewModel(
     fun clearToken() {
         try {
             tokenStore.clearToken()
-            _uiState.value = SettingsUiState(message = "Bot-Token entfernt.")
+            _uiState.value = _uiState.value.copy(
+                tokenConfigured = false,
+                message = "Bot-Token entfernt.",
+                isError = false
+            )
         } catch (_: Exception) {
             _uiState.value = _uiState.value.copy(
                 message = "Token konnte nicht entfernt werden.",
+                isError = true
+            )
+        }
+    }
+
+    fun saveOwnerUserId(userId: String): Boolean {
+        val parsed = userId.trim().toLongOrNull()
+        if (parsed == null || parsed <= 0L) {
+            _uiState.value = _uiState.value.copy(
+                message = "Ungültige Telegram-Nutzer-ID. Nur positive Zahlen eingeben.",
+                isError = true
+            )
+            return false
+        }
+        return try {
+            tokenStore.saveOwnerUserId(parsed)
+            _uiState.value = _uiState.value.copy(
+                ownerUserIdConfigured = true,
+                message = "Telegram-Nutzer-ID verschlüsselt gespeichert.",
+                isError = false
+            )
+            true
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(
+                message = "Nutzer-ID konnte nicht sicher gespeichert werden.",
+                isError = true
+            )
+            false
+        }
+    }
+
+    fun clearOwnerUserId() {
+        try {
+            tokenStore.clearOwnerUserId()
+            _uiState.value = _uiState.value.copy(
+                ownerUserIdConfigured = false,
+                message = "Telegram-Nutzer-ID entfernt.",
+                isError = false
+            )
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(
+                message = "Nutzer-ID konnte nicht entfernt werden.",
                 isError = true
             )
         }
