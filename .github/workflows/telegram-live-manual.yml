@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 10
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_USER_ID: ${{ secrets.TELEGRAM_USER_ID }}
       KEEP_SET: ${{ inputs.keep_set }}
     steps:
       - uses: actions/setup-python@v5
@@ -45,6 +46,13 @@ jobs:
           token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
           if not token:
               raise RuntimeError("TELEGRAM_BOT_TOKEN is not configured")
+
+          try:
+              owner_user_id = int(os.environ.get("TELEGRAM_USER_ID", "0"))
+          except ValueError:
+              raise RuntimeError("TELEGRAM_USER_ID must be numeric") from None
+          if owner_user_id <= 0:
+              raise RuntimeError("TELEGRAM_USER_ID must be positive")
 
           keep_set = os.environ.get("KEEP_SET", "false") == "true"
 
@@ -116,7 +124,7 @@ jobs:
                   post(
                       "createNewStickerSet",
                       {
-                          "user_id": str(me["id"]),
+                          "user_id": str(owner_user_id),
                           "name": name,
                           "title": title,
                           "sticker_format": "static",
@@ -137,7 +145,7 @@ jobs:
                   post(
                       "addStickerToSet",
                       {
-                          "user_id": str(me["id"]),
+                          "user_id": str(owner_user_id),
                           "name": name,
                           "sticker": second,
                       },

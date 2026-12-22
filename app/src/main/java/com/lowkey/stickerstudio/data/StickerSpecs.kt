@@ -5,6 +5,7 @@ import kotlin.math.roundToInt
 object StickerSpecs {
     const val TARGET_EDGE_PX: Int = 512
     const val STATIC_MAX_BYTES: Int = 512 * 1024
+    const val STATIC_PACK_MAX_STICKERS: Int = 120
     const val ANIMATED_MAX_BYTES: Int = 64 * 1024
     const val VIDEO_MAX_BYTES: Int = 256 * 1024
     const val VIDEO_MAX_DURATION_SECONDS: Int = 3
